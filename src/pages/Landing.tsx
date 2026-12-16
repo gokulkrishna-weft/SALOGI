@@ -1,6 +1,6 @@
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, animate, motion, useInView, useMotionValue, useReducedMotion } from 'framer-motion';
 import { ArrowRight, BadgeCheck, Building2, ChevronDown, FileCheck2, Flame, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Reveal, RevealGroup, RevealItem } from '../components/Reveal';
 import { Button, Img } from '../components/ui';
@@ -25,17 +25,233 @@ const FREE_ORDER = Array.from({ length: SLOTS }, (_, i) => i).filter((i) => !OCC
 const DEMO = WAREHOUSES[0];
 const DEMO_ZONE = DEMO.zones[0];
 
+// Your pallets take free slots in this order; rented slots come last because the crane can free them up.
+const PREFERRED = [...FREE_ORDER, ...Array.from(OCCUPIED)];
+type Ease = [number, number, number, number];
+const CRANE_EASE: Ease = [0.65, 0, 0.35, 1];
+const SOFT_EASE: Ease = [0.22, 1, 0.36, 1];
+
+const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
+const col = (i: number) => i % PER_LEVEL;
+const row = (i: number) => Math.floor(i / PER_LEVEL);
+const without = (s: Set<number>, i: number) => {
+  const n = new Set(s);
+  n.delete(i);
+  return n;
+};
+
+const Seams = ({ mine }: { mine: boolean }) => (
+  <>
+    <span className={cn('absolute inset-x-0 top-1/2 h-px', mine ? 'bg-accent-500/40' : 'bg-white/10')} />
+    <span className={cn('absolute inset-y-0 left-1/2 w-px', mine ? 'bg-accent-500/40' : 'bg-white/10')} />
+  </>
+);
+
+/** Crane assembly on first sight, in seconds. The first job starts after INTRO.end. */
+const INTRO = {
+  rail: { delay: 0.9, duration: 0.7 },
+  drive: { delay: 1.45, duration: 0.4 },
+  mast: { delay: 1.6, duration: 0.7 },
+  lock: { delay: 2.2, duration: 0.35 },
+  end: 2.6,
+};
+
+/** A crane job: carry a rented pallet from one slot to another. `holding` is true once it is on the carriage. */
+type Job = { from: number; to: number; holding: boolean };
+
 function Rack({ capacity }: { capacity: number }) {
   const reduce = useReducedMotion();
   const fill = Math.min(capacity, FREE_ORDER.length);
-  const mine = useMemo(() => new Set(FREE_ORDER.slice(0, fill)), [fill]);
+
+  // Slots rented by other tenants. The stacker crane moves these around; your pallets never move.
+  const [rented, setRented] = useState<Set<number>>(() => new Set(OCCUPIED));
+  const [job, setJob] = useState<Job | null>(null);
+  const [mine, setMine] = useState<number[]>(() => FREE_ORDER.slice(0, fill));
+  const mineSet = useMemo(() => new Set(mine), [mine]);
+  const growFrom = useRef(0);
+
+  // Your pallets keep their slots: fewer removes from the end, more fill the next free slots.
+  useEffect(() => {
+    setMine((prev) => {
+      if (prev.length > fill) return prev.slice(0, fill);
+      if (prev.length === fill) return prev;
+      const taken = new Set(prev);
+      const add = PREFERRED.filter((i) => !taken.has(i) && !rented.has(i) && i !== job?.to).slice(0, fill - prev.length);
+      if (!add.length) return prev;
+      growFrom.current = prev.length;
+      return [...prev, ...add];
+    });
+  }, [fill, rented, job]);
+
+  // After the first drop-in, pallets the crane sets down appear in place, with no drop.
+  const settled = useRef(false);
+  useEffect(() => {
+    settled.current = true;
+  }, []);
+
+  /* ---- stacker crane ---- */
+  const box = useRef<HTMLDivElement>(null);
+  const slotEls = useRef<(HTMLDivElement | null)[]>([]);
+  const at = useRef(0); // slot the crane is in front of
+  const cx = useMotionValue(0);
+  const cy = useMotionValue(0);
+  const lift = useMotionValue(1);
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const [moving, setMoving] = useState(false);
+  const inView = useInView(box);
+  const [visible, setVisible] = useState(true);
+  const active = !reduce && inView && visible && !!size;
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (inView) setSeen(true);
+  }, [inView]);
+  const ranBefore = useRef(false);
+
+  const state = useRef({ rented, mineSet, job });
+  state.current = { rented, mineSet, job };
+
+  const measure = (idx: number) => {
+    const c = box.current?.getBoundingClientRect();
+    const s = slotEls.current[idx]?.getBoundingClientRect();
+    if (!c || !s) return null;
+    // the carton sits 2px below the slot top and 4px above it is the pallet base
+    return { x: s.left - c.left + s.width / 2, y: s.top - c.top + 2, w: s.width, h: s.height - 6 };
+  };
+
+  // keep the crane in place when the layout changes size
+  useLayoutEffect(() => {
+    if (reduce || !box.current) return;
+    const place = () => {
+      const m = measure(at.current);
+      if (!m) return;
+      cx.set(m.x);
+      cy.set(m.y);
+      setSize((s) => (s && s.w === m.w && s.h === m.h ? s : { w: m.w, h: m.h }));
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(box.current);
+    return () => ro.disconnect();
+  }, [reduce]);
+
+  useEffect(() => {
+    const onVis = () => setVisible(document.visibilityState === 'visible');
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
+  useEffect(() => {
+    if (!active) return;
+    let alive = true;
+    const running: { stop: () => void }[] = [];
+    const timers: number[] = [];
+    const wait = (ms: number) => new Promise<void>((r) => timers.push(window.setTimeout(r, ms)));
+    const tween = (mv: typeof cx, to: number, duration: number, ease: Ease) => {
+      const c = animate(mv, to, { duration, ease });
+      running.push(c);
+      return c;
+    };
+    const travel = async (idx: number) => {
+      const m = measure(idx);
+      if (!m) return;
+      const dist = Math.hypot(m.x - cx.get(), m.y - cy.get());
+      const d = Math.min(1.7, 0.55 + dist / 420);
+      setMoving(true);
+      await Promise.all([tween(cx, m.x, d, CRANE_EASE), tween(cy, m.y, d, CRANE_EASE)]);
+      at.current = idx;
+      setMoving(false);
+    };
+
+    (async () => {
+      await wait(ranBefore.current ? 900 : INTRO.end * 1000);
+      ranBefore.current = true;
+      while (alive) {
+        const { rented: r, mineSet: m } = state.current;
+        const free = Array.from({ length: SLOTS }, (_, i) => i).filter((i) => !r.has(i) && !m.has(i));
+        if (!free.length) {
+          await wait(1500);
+          continue;
+        }
+        const from = pick(Array.from(r));
+        // prefer a slot a little way off so the move reads clearly
+        const far = free.filter((i) => Math.abs(col(i) - col(from)) + Math.abs(row(i) - row(from)) >= 3);
+        const to = pick(far.length ? far : free);
+
+        setJob({ from, to, holding: false });
+        await travel(from);
+        if (!alive) return;
+        // pull the pallet out onto the carriage
+        setRented((s) => without(s, from));
+        setJob({ from, to, holding: true });
+        await tween(lift, 1.07, 0.32, SOFT_EASE);
+        if (!alive) return;
+        await travel(to);
+        if (!alive) return;
+        await tween(lift, 1, 0.28, SOFT_EASE);
+        if (!alive) return;
+        setRented((s) => new Set(s).add(to));
+        setJob(null);
+        await wait(1400 + Math.random() * 1400);
+      }
+    })();
+
+    return () => {
+      alive = false;
+      running.forEach((c) => c.stop());
+      timers.forEach(clearTimeout);
+      setMoving(false);
+      // finish an interrupted job at once, so no pallet is lost
+      const j = state.current.job;
+      if (j) {
+        if (j.holding) setRented((s) => new Set(s).add(j.to));
+        setJob(null);
+        lift.set(1);
+        const m = measure(j.holding ? j.to : at.current);
+        if (m) {
+          if (j.holding) at.current = j.to;
+          cx.set(m.x);
+          cy.set(m.y);
+        }
+      }
+    };
+  }, [active]);
 
   // level 0 is the floor, so render top level first
   const rows = Array.from({ length: LEVELS }, (_, r) => LEVELS - 1 - r);
+  const holding = !!job?.holding;
+  const busy = !!job;
 
   return (
     <div className="relative select-none">
-      <div className="relative px-3">
+      <Reveal delay={0.5} className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-3">
+        <div>
+          <p className="text-[14px] text-white/70">
+            {DEMO_ZONE.name}, {DEMO.city}
+          </p>
+          <p className="wide mt-1 text-[20px] font-extrabold leading-tight sm:text-[24px]">{DEMO.name}</p>
+        </div>
+        {/* live status that follows the crane; both labels share one grid cell so the box never changes width */}
+        <p className="flex items-center gap-2.5 rounded-md border border-white/20 px-3 py-1.5 text-[14px] text-white/85">
+          <span className="relative flex h-2 w-2">
+            <motion.span
+              className="absolute inset-0 rounded-full bg-accent-400"
+              animate={busy ? { scale: [1, 2.2], opacity: [0.6, 0] } : { scale: 1, opacity: 0 }}
+              transition={busy ? { duration: 1.2, repeat: Infinity, ease: 'easeOut' } : { duration: 0.3 }}
+            />
+            <span className={cn('relative h-2 w-2 rounded-full transition-colors duration-300', busy ? 'bg-accent-400' : 'bg-white/60')} />
+          </span>
+          <span className="grid">
+            <motion.span className="col-start-1 row-start-1" animate={{ opacity: busy ? 1 : 0, y: busy ? 0 : 4 }} transition={{ duration: 0.3 }}>
+              Crane at work
+            </motion.span>
+            <motion.span className="col-start-1 row-start-1" animate={{ opacity: busy ? 0 : 1, y: busy ? -4 : 0 }} transition={{ duration: 0.3 }}>
+              Space held for you
+            </motion.span>
+          </span>
+        </p>
+      </Reveal>
+
+      <div ref={box} className="relative px-3">
         {rows.map((level) => (
           <div key={level} className="relative">
             <div className="grid grid-cols-3 gap-0">
@@ -43,26 +259,24 @@ function Rack({ capacity }: { capacity: number }) {
                 <div key={bay} className="grid grid-cols-4 gap-[6px] border-x-[4px] border-white/80 px-[6px] pt-[12px]">
                   {[0, 1, 2, 3].map((pos) => {
                     const idx = level * PER_LEVEL + bay * 4 + pos;
-                    const occupied = OCCUPIED.has(idx);
-                    const isMine = mine.has(idx);
-                    const order = FREE_ORDER.indexOf(idx);
+                    const occupied = rented.has(idx);
+                    const isMine = mineSet.has(idx);
+                    const drop = isMine ? Math.max(0, mine.indexOf(idx) - growFrom.current) * 0.03 : 0.25 + idx * 0.012;
                     return (
-                      <div key={pos} className="relative flex aspect-square flex-col justify-end">
+                      <div key={pos} ref={(el) => (slotEls.current[idx] = el)} className="relative flex aspect-square flex-col justify-end">
                         {/* empty slot outline */}
                         {!occupied && !isMine && <div className="absolute inset-x-0 bottom-[4px] top-[2px] rounded-[2px] border border-dashed border-white/25" />}
                         <AnimatePresence>
                           {(occupied || isMine) && (
                             <motion.div
                               key={isMine ? 'mine' : 'occ'}
-                              initial={reduce ? false : { y: -26, opacity: 0 }}
+                              initial={reduce || (!isMine && settled.current) ? false : { y: -26, opacity: 0 }}
                               animate={{ y: 0, opacity: 1 }}
                               exit={{ y: -14, opacity: 0, transition: { duration: 0.15 } }}
-                              transition={{ type: 'spring', stiffness: 520, damping: 30, delay: reduce ? 0 : occupied ? 0.25 + idx * 0.012 : order * 0.018 }}
+                              transition={{ type: 'spring', stiffness: 520, damping: 30, delay: reduce ? 0 : drop }}
                               className={cn('relative mb-[4px] mt-[2px] flex-1 rounded-[2px]', isMine ? 'bg-white' : 'bg-brand-900/70')}
                             >
-                              {/* carton seams */}
-                              <span className={cn('absolute inset-x-0 top-1/2 h-px', isMine ? 'bg-accent-500/40' : 'bg-white/10')} />
-                              <span className={cn('absolute inset-y-0 left-1/2 w-px', isMine ? 'bg-accent-500/40' : 'bg-white/10')} />
+                              <Seams mine={isMine} />
                             </motion.div>
                           )}
                         </AnimatePresence>
@@ -80,19 +294,135 @@ function Rack({ capacity }: { capacity: number }) {
         ))}
         {/* floor */}
         <div className="-mx-3 mt-0 h-[3px] bg-white/50" />
+
+        {/* stacker crane: runs on the floor rail in the aisle in front of the rack */}
+        {!reduce && size && (
+          // The crane assembles once, the first time the rack is seen: the guide rail draws across,
+          // the drive unit sets down on the floor rail, the mast rises to the rail, then the trolley and forks lock in.
+          <div aria-hidden className="pointer-events-none absolute inset-0 z-10">
+            {/* top guide rail */}
+            <motion.div
+              className="absolute -top-[8px] left-0 right-0 h-[2px] origin-left rounded-full bg-white/25"
+              initial={{ scaleX: 0 }}
+              animate={seen ? { scaleX: 1 } : undefined}
+              transition={{ ...INTRO.rail, ease: SOFT_EASE }}
+            />
+            <motion.div className="absolute -top-[10px] bottom-0 left-0" style={{ x: cx }}>
+              {/* twin-rail mast, rising from the floor */}
+              <motion.div
+                className="absolute inset-y-0 -left-[4px] w-[8px] origin-bottom"
+                initial={{ scaleY: 0 }}
+                animate={seen ? { scaleY: 1 } : undefined}
+                transition={{ ...INTRO.mast, ease: SOFT_EASE }}
+              >
+                <div className="absolute inset-y-0 left-0 w-[1.5px] bg-white/90" />
+                <div className="absolute inset-y-0 right-0 w-[1.5px] bg-white/90" />
+              </motion.div>
+              {/* top trolley */}
+              <motion.div
+                className="absolute -left-[9px] top-0 h-[5px] w-[18px] rounded-[2px] bg-white"
+                initial={{ opacity: 0, y: -4 }}
+                animate={seen ? { opacity: 1, y: 0 } : undefined}
+                transition={{ ...INTRO.lock, ease: SOFT_EASE }}
+              />
+              {/* drive unit with beacon */}
+              <motion.div className="absolute inset-0" initial={{ opacity: 0, y: 6 }} animate={seen ? { opacity: 1, y: 0 } : undefined} transition={{ ...INTRO.drive, ease: SOFT_EASE }}>
+                <div className="absolute -bottom-[4px] -left-[15px] h-[9px] w-[30px] rounded-[2px] bg-white" />
+                <motion.div
+                  className="absolute bottom-[5px] left-[7px] h-[4px] w-[6px] rounded-t-full bg-accent-400"
+                  animate={moving ? { opacity: [1, 0.25, 1] } : { opacity: 0.35 }}
+                  transition={moving ? { duration: 0.9, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.3 }}
+                />
+              </motion.div>
+            </motion.div>
+
+            {/* carriage, with the pallet it is carrying */}
+            <motion.div
+              className="absolute left-0 top-0"
+              style={{ x: cx, y: cy }}
+              initial={{ opacity: 0 }}
+              animate={seen ? { opacity: 1 } : undefined}
+              transition={{ ...INTRO.lock, ease: SOFT_EASE }}
+            >
+              <div className="relative -translate-x-1/2" style={{ width: size.w, height: size.h }}>
+                <AnimatePresence>
+                  {holding && (
+                    <motion.div
+                      key="load"
+                      initial={false}
+                      exit={{ opacity: 0, transition: { duration: 0.12 } }}
+                      style={{ scale: lift }}
+                      className="absolute inset-0 overflow-hidden rounded-[2px] bg-brand-600 shadow-[0_8px_16px_-6px_rgba(0,8,40,0.6)]"
+                    >
+                      <div className="absolute inset-0 bg-brand-900/70">
+                        <Seams mine={false} />
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+                {/* forks */}
+                <div className="absolute -left-[5px] -right-[5px] top-full mt-[1px] h-[3px] rounded-[1px] bg-white" />
+              </div>
+            </motion.div>
+          </div>
+        )}
       </div>
 
-      <div className="mt-5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-3 text-[14px] text-white/75">
-        <p>
-          {DEMO.name}, {DEMO_ZONE.name}
-        </p>
-        <p className="flex items-center gap-4">
-          <Legend className="bg-brand-900/70 ring-1 ring-white/20" label="Rented" />
-          <Legend className="bg-white" label="Yours" />
-        </p>
-      </div>
+      <Reveal delay={1} className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-1 px-3 text-[14px] text-white/75">
+        <Legend className="bg-white" label="Yours" />
+        <Legend className="bg-brand-900/70 ring-1 ring-white/20" label="Rented" />
+        <Legend className="border border-dashed border-white/40" label="Free" />
+      </Reveal>
     </div>
   );
+}
+
+/** Hero headline: each word rises out of its own mask, one after another. */
+function Headline({ text, className, go }: { text: string; className: string; go: boolean }) {
+  const reduce = useReducedMotion();
+  const words = text.split(' ');
+  return (
+    <h1 className={className} aria-label={text}>
+      {words.map((w, i) => (
+        <Fragment key={i}>
+          {/* the padding keeps descenders (y, p) inside the mask */}
+          <span aria-hidden className="-mb-[0.14em] inline-block overflow-hidden pb-[0.14em] align-top">
+            <motion.span className="inline-block" initial={reduce ? false : { y: '110%' }} animate={go || reduce ? { y: 0 } : undefined} transition={{ duration: 0.9, ease: SOFT_EASE, delay: 0.1 + i * 0.07 }}>
+              {w}
+            </motion.span>
+          </span>
+          {i < words.length - 1 && ' '}
+        </Fragment>
+      ))}
+    </h1>
+  );
+}
+
+/** True once the brand font has loaded (or after a short wait), so the headline never animates in a fallback font and then jumps. */
+function useFontsReady(maxWait = 800) {
+  const [ready, setReady] = useState(() => typeof document === 'undefined' || !document.fonts || document.fonts.status === 'loaded');
+  useEffect(() => {
+    if (ready) return;
+    let done = false;
+    const finish = () => {
+      if (!done) {
+        done = true;
+        setReady(true);
+      }
+    };
+    document.fonts.ready.then(finish);
+    const t = window.setTimeout(finish, maxWait);
+    return () => {
+      done = true;
+      clearTimeout(t);
+    };
+  }, [ready, maxWait]);
+  return ready;
+}
+
+/** Soft fade-up for hero blocks on first load. */
+function enter(delay: number, reduce: boolean | null, go: boolean) {
+  return { initial: reduce ? false : { opacity: 0, y: 16 }, animate: go || reduce ? { opacity: 1, y: 0 } : undefined, transition: { duration: 0.8, ease: SOFT_EASE, delay } };
 }
 
 const Legend = ({ className, label }: { className: string; label: string }) => (
@@ -104,13 +434,14 @@ const Legend = ({ className, label }: { className: string; label: string }) => (
 
 function Hero() {
   const navigate = useNavigate();
+  const reduce = useReducedMotion();
+  const go = useFontsReady();
   const [city, setCity] = useState('Riyadh');
   const [type, setType] = useState<StorageType | ''>('dry');
-  const [capacity, setCapacity] = useState('24');
+  const [capacity, setCapacity] = useState('16');
   const [start, setStart] = useState(today());
   const [end, setEnd] = useState(addMonths(today(), 3));
   const cap = Number(capacity) || 0;
-  const monthly = cap * DEMO_ZONE.pricePerUnit;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -132,12 +463,12 @@ function Hero() {
       {/* Desktop: type and spacing scale with viewport height, so the whole hero fits on short laptop screens and keeps the same layout on large monitors. */}
       <div className="container-x relative grid gap-14 pb-16 pt-28 lg:grid-cols-[1fr_1.05fr] lg:gap-16 lg:pb-[clamp(32px,6vh,72px)] lg:pt-[calc(72px+clamp(24px,5vh,64px))]">
         <div className="flex flex-col">
-          <h1 className="wide max-w-[13ch] text-[44px] font-black leading-[0.98] tracking-[-0.025em] sm:text-[64px] lg:text-[length:clamp(44px,min(7.4vh,5vw),64px)]">Rent warehouse space by the pallet.</h1>
-          <p className="mt-6 max-w-[46ch] text-[18px] leading-relaxed text-white/80 lg:mt-[clamp(16px,2.6vh,28px)] lg:text-[length:clamp(16px,2.2vh,18px)]">
+          <Headline go={go} text="Rent warehouse space by the pallet." className="wide max-w-[13ch] text-[44px] font-black leading-[0.98] tracking-[-0.025em] sm:text-[64px] lg:text-[length:clamp(44px,min(7.4vh,5vw),64px)]" />
+          <motion.p {...enter(0.55, reduce, go)} className="mt-6 max-w-[46ch] text-[18px] leading-relaxed text-white/80 lg:mt-[clamp(16px,2.6vh,28px)] lg:text-[length:clamp(16px,2.2vh,18px)]">
             Verified warehouses in Riyadh, Jeddah, Dammam and Khobar. Check free space for your dates, sign the agreement online and pay once.
-          </p>
+          </motion.p>
 
-          <form onSubmit={submit} className="mt-10 overflow-hidden lg:mt-[clamp(20px,4vh,40px)] rounded-lg bg-white text-ink-900 shadow-float">
+          <motion.form {...enter(0.7, reduce, go)} onSubmit={submit} className="mt-10 overflow-hidden lg:mt-[clamp(20px,4vh,40px)] rounded-lg bg-white text-ink-900 shadow-float">
             <div className="grid grid-cols-2 divide-ink-200 sm:grid-cols-4 sm:divide-x">
               <label className={cn(field, 'border-b sm:border-b-0')}>
                 <span className={lbl}>City</span>
@@ -178,27 +509,12 @@ function Hero() {
                 Find space
               </button>
             </div>
-          </form>
+          </motion.form>
         </div>
 
         <div className="flex flex-col justify-end">
-          <div className="mb-6 flex items-end justify-between gap-6 px-3">
-            <div>
-              <p className="text-[14px] text-white/70">Your request</p>
-              <p className="wide mt-1 text-[32px] font-extrabold leading-none tabular-nums">
-                {num(cap)} <span className="text-[18px] font-semibold text-white/70">pallets</span>
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="text-[14px] text-white/70">From</p>
-              <p className="mt-1 text-[20px] font-bold tabular-nums">
-                {sar(monthly)}
-                <span className="text-[14px] font-medium text-white/70"> a month</span>
-              </p>
-            </div>
-          </div>
           <Rack capacity={cap} />
-          {cap > FREE_ORDER.length && <p className="mt-3 px-3 text-[14px] text-white/75">This rack holds {FREE_ORDER.length} more. Search to see warehouses with {num(cap)} free pallets.</p>}
+          {cap > FREE_ORDER.length && <p className="mt-3 px-3 text-[14px] text-white/75">This rack is full. Search to see warehouses with more free space.</p>}
         </div>
       </div>
       <div className="tape h-2" />
