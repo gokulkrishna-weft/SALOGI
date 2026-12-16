@@ -1,31 +1,50 @@
 import { AnimatePresence, animate, motion, useInView, useMotionValue, useReducedMotion, useTransform, type MotionValue } from 'framer-motion';
 import { ArrowRight, CalendarCheck, CalendarPlus, PackageCheck } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { WAREHOUSES } from '../data/warehouses';
 import { cn } from '../lib/format';
 import { Reveal } from './Reveal';
 
 /* =========================================================================
-   "Your space, held for your dates": text on the left; on the right a pallet
-   rack with a dock beside it and a stacker crane, drawn like the hero's, with
-   a rental timeline below. Your slots are held (orange outlines); on the start
-   date the crane carries your cartons in from the dock one by one; the rental
-   is extended; after the end date the crane takes them back out to the dock.
-   Other tenants' cartons never move. This is the proposal's stock-in,
+   "Your space, held for your dates": text on the left; on the right a small
+   flat drawing of an overhead gantry crane above floor bays, with a rental
+   timeline below. Your bays are held (orange outlines); on the start date the
+   crane lifts your cartons off the dock on its hook and lowers them into your
+   bays; the rental is extended; after the end date it takes them back to the
+   dock. Other tenants' cartons never move. This is the proposal's stock-in,
    extension and stock-out by date. Paused off screen and in hidden tabs;
-   reduced motion shows the pallets moved in and no crane movement.
+   reduced motion shows your cartons in place and the crane at rest.
    ========================================================================= */
 
-const COLS = 6; // two bays of three
-// top level first: 'm' your slot, 'o' another tenant's pallet, '' free
-const LAYOUT = [
-  ['o', 'm', 'm', '', 'o', ''],
-  ['', 'o', '', 'o', '', 'o'],
-  ['o', '', 'o', 'm', 'o', 'o'],
+const INK = '#0A1240';
+const BLUE = '#0022B5';
+const ORANGE = '#FA6400';
+const STEEL = '#AEB3C2';
+
+const FLOOR = 262; // the floor line, in drawing units
+const CW = 60; // carton width
+const CH = 50; // carton height, pallet included
+const DOCK = 64; // dock centre
+const HOOK_UP = 70; // hook height while travelling, clear of every stack
+const TROLLEY_Y = 52; // where the cables leave the trolley
+// a carton hangs this far below the top of the hook block
+const HANG = 30;
+
+// other tenants' stacks: bay centre and how many high
+const OTHERS = [
+  { x: 160, n: 2 },
+  { x: 300, n: 1 },
+  { x: 440, n: 2 },
 ];
-const MINE = LAYOUT.flatMap((row, r) => row.map((k, c) => (k === 'm' ? r * COLS + c : -1))).filter((i) => i >= 0);
-const DEMO = WAREHOUSES[0];
+// your cartons, in the order the crane brings them in
+const MINE = [
+  { x: 230, level: 0 },
+  { x: 370, level: 0 },
+  { x: 230, level: 1 },
+];
+const bottomAt = (level: number) => FLOOR - level * CH; // a carton's bottom edge
+const hookFor = (level: number) => bottomAt(level) - CH - HANG; // hook height that sets a carton down there
+
 type Ease = [number, number, number, number];
 const CRANE: Ease = [0.65, 0, 0.35, 1];
 const SOFT: Ease = [0.22, 1, 0.36, 1];
@@ -35,21 +54,25 @@ const START = 0.16;
 const END = 0.62;
 const EXTENDED = 0.8;
 const EXTEND_AT = 0.5;
-
 const PHASES = ['Space held for your dates', 'Moving in on your start date', 'Rental extended', 'Moving out after your end date'];
 
-const Seams = ({ mine }: { mine: boolean }) => (
-  <>
-    <span className={cn('absolute inset-x-0 top-1/2 h-px', mine ? 'bg-accent-500/40' : 'bg-white/20')} />
-    <span className={cn('absolute inset-y-0 left-1/2 w-px', mine ? 'bg-accent-500/40' : 'bg-white/20')} />
-  </>
-);
+/** a carton on its pallet, drawn with its top-left corner at (0, 0) */
+function Carton({ mine }: { mine: boolean }) {
+  return (
+    <g>
+      <rect width={CW} height={CH - 5} rx={2} fill={mine ? '#fff' : BLUE} stroke={mine ? STEEL : 'none'} />
+      <line x1={0} x2={CW} y1={(CH - 5) / 2} y2={(CH - 5) / 2} stroke={mine ? 'rgba(250,100,0,.45)' : 'rgba(255,255,255,.22)'} />
+      <line x1={CW / 2} x2={CW / 2} y1={0} y2={CH - 5} stroke={mine ? 'rgba(250,100,0,.45)' : 'rgba(255,255,255,.22)'} />
+      <rect x={3} y={CH - 4} width={CW - 6} height={4} rx={1} fill={mine ? ORANGE : STEEL} />
+    </g>
+  );
+}
 
 function Timeline({ t, phase, showDot }: { t: MotionValue<number>; phase: number; showDot: boolean }) {
   const left = useTransform(t, (v) => v * 100 + '%');
   return (
-    <div className="relative mt-8 pb-7">
-      <div className="relative h-[6px] rounded-full bg-ink-200">
+    <div className="relative mt-5 pb-6">
+      <div className="relative h-[5px] rounded-full bg-ink-100">
         <div className="absolute inset-y-0 rounded-full bg-brand-600" style={{ left: START * 100 + '%', width: (END - START) * 100 + '%' }} />
         <motion.div
           className="absolute inset-y-0 origin-left rounded-r-full bg-brand-300"
@@ -59,25 +82,23 @@ function Timeline({ t, phase, showDot }: { t: MotionValue<number>; phase: number
           transition={{ duration: 0.6, ease: SOFT }}
         />
         <motion.div className="absolute top-1/2 z-10 -translate-x-1/2 -translate-y-1/2" style={{ left }} initial={false} animate={{ opacity: showDot ? 1 : 0 }} transition={{ duration: 0.3 }}>
-          <span className="block h-[16px] w-[16px] rounded-full border-[3px] border-white bg-ink-900 shadow-[0_0_0_1px_rgba(10,18,64,.2)]" />
+          <span className="block h-[14px] w-[14px] rounded-full border-[3px] border-white bg-ink-900 shadow-[0_0_0_1px_rgba(10,18,64,.2)]" />
         </motion.div>
       </div>
-      <span className="absolute top-[14px] -translate-x-1/2 text-[12px] font-medium text-ink-500" style={{ left: START * 100 + '%' }}>
+      <span className="absolute top-[12px] -translate-x-1/2 text-[12px] font-medium text-ink-500" style={{ left: START * 100 + '%' }}>
         Start
       </span>
-      <motion.span className="absolute top-[14px] -translate-x-1/2 text-[12px] font-medium text-ink-500" initial={false} animate={{ left: (phase >= 2 ? EXTENDED : END) * 100 + '%' }} transition={{ duration: 0.6, ease: SOFT }}>
+      <motion.span className="absolute top-[12px] -translate-x-1/2 text-[12px] font-medium text-ink-500" initial={false} animate={{ left: (phase >= 2 ? EXTENDED : END) * 100 + '%' }} transition={{ duration: 0.6, ease: SOFT }}>
         End
       </motion.span>
     </div>
   );
 }
 
-function Rack() {
+function CraneScene() {
   const reduce = useReducedMotion();
-  const box = useRef<HTMLDivElement>(null);
-  const dockEl = useRef<HTMLDivElement>(null);
-  const slotEls = useRef<Record<number, HTMLDivElement | null>>({});
-  const inView = useInView(box);
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref);
   const [visible, setVisible] = useState(true);
   useEffect(() => {
     const onVis = () => setVisible(document.visibilityState === 'visible');
@@ -87,40 +108,18 @@ function Rack() {
   const running = !reduce && inView && visible;
 
   const t = useMotionValue(reduce ? 0.55 : 0.04); // time along the rental
-  const cx = useMotionValue(0); // crane carriage: centre x and top y, in the rack box
-  const cy = useMotionValue(0);
-  const lift = useMotionValue(1);
-  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const tx = useMotionValue(DOCK); // trolley position along the beam
+  const hy = useMotionValue(HOOK_UP); // top of the hook block
+  const sway = useMotionValue(0); // the load swings a little when the trolley stops
+  const cable = useTransform(hy, (y) => Math.max(1, y - TROLLEY_Y));
+  const loadY = useTransform(hy, (y) => y + 14);
+
   const [phase, setPhase] = useState(reduce ? 2 : 0);
-  const [placed, setPlaced] = useState<number[]>(reduce ? MINE : []);
+  const [placed, setPlaced] = useState<number[]>(reduce ? MINE.map((_, i) => i) : []);
   const [holding, setHolding] = useState(false);
   const [atDock, setAtDock] = useState(false);
   const [moving, setMoving] = useState(false);
   const [showDot, setShowDot] = useState(true);
-
-  const measure = (el: HTMLElement | null | undefined) => {
-    const b = box.current;
-    if (!el || !b) return null;
-    const r = el.getBoundingClientRect();
-    const o = b.getBoundingClientRect();
-    return { x: r.left - o.left + r.width / 2, y: r.top - o.top, w: r.width, h: r.height };
-  };
-  // park the crane at the dock and size its load like a rack slot
-  const park = () => {
-    const m = measure(dockEl.current);
-    const s = measure(slotEls.current[MINE[0]]);
-    if (m) {
-      cx.set(m.x);
-      cy.set(m.y);
-    }
-    if (s) setSize({ w: s.w, h: s.h });
-  };
-  useLayoutEffect(() => {
-    park();
-    const ro = new ResizeObserver(park);
-    if (box.current) ro.observe(box.current);
-    return () => ro.disconnect();
-  }, []);
 
   useEffect(() => {
     if (!running) return;
@@ -128,76 +127,79 @@ function Rack() {
     const ctl: { stop: () => void }[] = [];
     const timers: number[] = [];
     const wait = (ms: number) => new Promise<void>((r) => timers.push(window.setTimeout(r, ms)));
-    const tween = (mv: MotionValue<number>, to: number, duration: number, ease: Ease | 'linear') => {
+    const tween = (mv: MotionValue<number>, to: number | number[], duration: number, ease: Ease | 'linear') => {
       const c = animate(mv, to, { duration, ease });
       ctl.push(c);
       return c;
     };
-    const go = async (el: HTMLElement | null | undefined) => {
-      const m = measure(el);
-      if (!m) return;
-      const d = 0.5 + Math.hypot(m.x - cx.get(), m.y - cy.get()) / 520;
+    const travel = async (x: number, swing: boolean) => {
       setMoving(true);
-      await Promise.all([tween(cx, m.x, d, CRANE), tween(cy, m.y, d, CRANE)]);
+      await tween(tx, x, 0.5 + Math.abs(x - tx.get()) / 380, CRANE);
       setMoving(false);
+      if (swing) tween(sway, [2.6, -1.4, 0.6, 0], 1.1, 'linear');
     };
+    const hoist = (y: number) => tween(hy, y, 0.3 + Math.abs(y - hy.get()) / 300, SOFT);
+
     (async () => {
       await wait(700);
       while (alive) {
         // held for your dates, until the start date
         setPhase(0);
-        await tween(t, START, 1.6, 'linear');
+        await tween(t, START, 1.5, 'linear');
         if (!alive) return;
-        // start date: the crane brings each carton in from the dock
+        // start date: the crane lifts each carton off the dock and lowers it into your bay
         setPhase(1);
-        for (const i of MINE) {
+        for (let i = 0; i < MINE.length; i++) {
           setAtDock(true);
-          await wait(500);
-          await go(dockEl.current);
+          await travel(DOCK, false);
+          await hoist(hookFor(0));
           if (!alive) return;
           setAtDock(false);
           setHolding(true);
-          await tween(lift, 1.07, 0.3, SOFT);
-          await go(slotEls.current[i]);
+          await hoist(HOOK_UP);
+          await travel(MINE[i].x, true);
+          await wait(250);
+          await hoist(hookFor(MINE[i].level));
           if (!alive) return;
-          await tween(lift, 1, 0.25, SOFT);
           setHolding(false);
           setPlaced((p) => [...p, i]);
-          await wait(250);
+          await hoist(HOOK_UP);
         }
-        await go(dockEl.current);
+        await travel(DOCK, false);
         if (!alive) return;
         // the rental is extended while the space is free
-        await tween(t, EXTEND_AT, 1.6, 'linear');
+        await tween(t, EXTEND_AT, 1.5, 'linear');
         if (!alive) return;
         setPhase(2);
-        await wait(1500);
-        await tween(t, EXTENDED + 0.07, 1.5, 'linear');
+        await wait(1400);
+        await tween(t, EXTENDED + 0.07, 1.4, 'linear');
         if (!alive) return;
-        // after the end date: the crane takes each carton back to the dock
+        // after the end date: back to the dock, top carton first
         setPhase(3);
-        for (const i of [...MINE].reverse()) {
-          await go(slotEls.current[i]);
+        for (let i = MINE.length - 1; i >= 0; i--) {
+          await travel(MINE[i].x, false);
+          await hoist(hookFor(MINE[i].level));
           if (!alive) return;
           setPlaced((p) => p.filter((x) => x !== i));
           setHolding(true);
-          await tween(lift, 1.07, 0.3, SOFT);
-          await go(dockEl.current);
+          await hoist(HOOK_UP);
+          await travel(DOCK, true);
+          await wait(250);
+          await hoist(hookFor(0));
           if (!alive) return;
-          await tween(lift, 1, 0.25, SOFT);
           setHolding(false);
           setAtDock(true);
-          await wait(550);
+          await hoist(HOOK_UP);
           setAtDock(false);
-          await wait(400);
+          await wait(300);
         }
-        await wait(1400);
+        await wait(1200);
         if (!alive) return;
         setShowDot(false);
         await wait(350);
         t.set(0.04);
         setShowDot(true);
-        await wait(500);
+        await wait(400);
       }
     })();
     return () => {
@@ -212,157 +214,123 @@ function Rack() {
       setPhase(0);
       setShowDot(true);
       t.set(0.04);
-      lift.set(1);
-      park();
+      tx.set(DOCK);
+      hy.set(HOOK_UP);
+      sway.set(0);
     };
   }, [running]);
 
+  // your bays: outlined while held for you and still empty
+  const heldOutlines = MINE.map((m, i) => ({ ...m, i })).filter((m) => phase < 3 && !placed.includes(m.i));
+
   return (
-    <div className="select-none rounded-lg border border-ink-200 bg-ink-50 p-5 sm:p-7">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div>
-          <p className="text-[14px] text-ink-500">
-            {DEMO.zones[0].name}, {DEMO.city}
-          </p>
-          <p className="wide mt-1 text-[18px] font-extrabold leading-tight sm:text-[20px]">{DEMO.name}</p>
-        </div>
-        {/* live status; the labels share one grid cell so the box never changes width */}
-        <p className="flex items-center gap-2.5 rounded-md border border-ink-200 bg-white px-3 py-1.5 text-[14px] text-ink-700">
-          <span className="relative flex h-2 w-2">
-            <motion.span
-              className="absolute inset-0 rounded-full bg-accent-500"
-              animate={moving ? { scale: [1, 2.2], opacity: [0.6, 0] } : { scale: 1, opacity: 0 }}
-              transition={moving ? { duration: 1.2, repeat: Infinity, ease: 'easeOut' } : { duration: 0.3 }}
-            />
-            <span className={cn('relative h-2 w-2 rounded-full transition-colors duration-300', phase === 3 && !moving ? 'bg-ink-300' : 'bg-accent-500')} />
-          </span>
-          <span className="grid">
-            {PHASES.map((label, i) => (
-              <motion.span key={label} className="col-start-1 row-start-1" initial={false} animate={{ opacity: phase === i ? 1 : 0, y: phase === i ? 0 : phase > i ? -4 : 4 }} transition={{ duration: 0.3 }} aria-hidden={phase !== i}>
-                {label}
-              </motion.span>
-            ))}
-          </span>
-        </p>
-      </div>
+    <div ref={ref} className="select-none rounded-lg border border-ink-200 bg-white p-5 sm:p-6">
+      {/* live status; the labels share one grid cell so the box never changes width */}
+      <p className="inline-flex items-center gap-2.5 rounded-md border border-ink-200 px-3 py-1.5 text-[14px] text-ink-700">
+        <span className="relative flex h-2 w-2">
+          <motion.span
+            className="absolute inset-0 rounded-full bg-accent-500"
+            animate={moving ? { scale: [1, 2.2], opacity: [0.6, 0] } : { scale: 1, opacity: 0 }}
+            transition={moving ? { duration: 1.2, repeat: Infinity, ease: 'easeOut' } : { duration: 0.3 }}
+          />
+          <span className={cn('relative h-2 w-2 rounded-full transition-colors duration-300', phase === 3 && !moving && !holding ? 'bg-ink-300' : 'bg-accent-500')} />
+        </span>
+        <span className="grid">
+          {PHASES.map((label, i) => (
+            <motion.span key={label} className="col-start-1 row-start-1" initial={false} animate={{ opacity: phase === i ? 1 : 0, y: phase === i ? 0 : phase > i ? -4 : 4 }} transition={{ duration: 0.3 }} aria-hidden={phase !== i}>
+              {label}
+            </motion.span>
+          ))}
+        </span>
+      </p>
 
-      <div ref={box} className="relative mt-8">
-        <div className="flex items-end gap-3 sm:gap-5">
-          {/* dock: cartons arrive and leave here */}
-          <div className="w-[12.5%] shrink-0">
-            <div className="relative aspect-[5/4]">
-              <div ref={dockEl} className="absolute inset-x-0 bottom-[5px] top-[1px] sm:bottom-[7px]" />
-              <AnimatePresence>
-                {atDock && (
-                  <motion.div
-                    key="dock"
-                    className="absolute inset-x-0 bottom-[5px] top-[1px] rounded-[2px] border border-ink-300 bg-white sm:bottom-[7px]"
-                    initial={{ x: -22, opacity: 0 }}
-                    animate={{ x: 0, opacity: 1 }}
-                    exit={{ x: -22, opacity: 0 }}
-                    transition={{ duration: 0.4, ease: SOFT }}
-                  >
-                    <Seams mine />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-              <div className={cn('absolute inset-x-0 bottom-[2px] h-[3px] rounded-[1px] transition-colors duration-300 sm:h-[4px]', atDock ? 'bg-accent-500' : 'bg-transparent')} />
-            </div>
-            <div className="h-[6px] bg-ink-300 sm:h-[8px]" />
-          </div>
+      <svg viewBox="0 18 520 272" className="mt-4 block h-auto w-full" role="img" aria-label="An overhead crane lifts your cartons from the dock into your floor bays on your start date and takes them back out after your end date.">
+        {/* floor and bay markings */}
+        <rect x={0} y={FLOOR} width={520} height={4} fill={STEEL} />
+        {[...OTHERS.map((o) => o.x), ...MINE.map((m) => m.x)].map((x, i) => (
+          <g key={i} fill={ORANGE}>
+            <rect x={x - CW / 2 - 4} y={FLOOR + 6} width={10} height={3} />
+            <rect x={x + CW / 2 - 6} y={FLOOR + 6} width={10} height={3} />
+          </g>
+        ))}
+        {/* dock */}
+        <rect x={DOCK - 34} y={FLOOR} width={68} height={6} fill="#868DA0" />
+        <text x={DOCK} y={FLOOR + 26} textAnchor="middle" fontSize={12} fill="#5A6276" fontFamily="Archivo, system-ui, sans-serif">
+          Dock
+        </text>
 
-          {/* rack */}
-          <div className="min-w-0 flex-1">
-            {LAYOUT.map((row, level) => (
-              <div key={level}>
-                <div className="grid grid-cols-2">
-                  {[0, 1].map((bay) => (
-                    <div key={bay} className="grid grid-cols-3 gap-[4px] border-x-[3px] border-ink-900 px-[4px] pt-[8px] sm:gap-[7px] sm:border-x-[4px] sm:px-[7px] sm:pt-[12px]">
-                      {[0, 1, 2].map((pos) => {
-                        const c = bay * 3 + pos;
-                        const kind = row[c];
-                        const idx = level * COLS + c;
-                        const mine = kind === 'm';
-                        const full = mine && placed.includes(idx);
-                        return (
-                          <div key={pos} className="relative flex aspect-[5/4] flex-col justify-end">
-                            {/* footprint: orange while held for you, grey when free; measured to place the crane */}
-                            <div
-                              ref={(el) => {
-                                if (mine) slotEls.current[idx] = el;
-                              }}
-                              className={cn(
-                                'absolute inset-x-0 bottom-[5px] top-[1px] rounded-[2px] border border-dashed transition-colors duration-500 sm:bottom-[7px]',
-                                kind === 'o' || full ? 'border-transparent' : mine && phase < 3 ? 'border-accent-500' : 'border-ink-300',
-                              )}
-                            />
-                            {kind === 'o' && (
-                              <div className="relative mb-[2px] flex-1 rounded-[2px] bg-brand-600 sm:mb-[3px]">
-                                <Seams mine={false} />
-                              </div>
-                            )}
-                            {full && (
-                              <div className="relative mb-[2px] flex-1 rounded-[2px] border border-ink-300 bg-white sm:mb-[3px]">
-                                <Seams mine />
-                              </div>
-                            )}
-                            <div className={cn('h-[3px] rounded-[1px] sm:h-[4px]', kind === 'o' ? 'bg-ink-300' : full ? 'bg-accent-500' : 'bg-transparent')} />
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ))}
-                </div>
-                <div className="h-[6px] bg-accent-500 sm:h-[8px]" />
-              </div>
-            ))}
-          </div>
-        </div>
-        {/* floor */}
-        <div className="h-[3px] bg-ink-300" />
-        <p className="mt-1.5 w-[12.5%] text-center text-[12px] text-ink-500">Dock</p>
-
-        {/* stacker crane: guide rail on top, mast running in front of the rack */}
-        {size && (
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-[14px] bottom-[23px] z-10">
-            <div className="absolute inset-x-0 top-0 h-[3px] rounded-full bg-ink-300" />
-            <motion.div className="absolute inset-y-0 left-0" style={{ x: cx }}>
-              <div className="absolute inset-y-0 -left-[4px] w-[8px]">
-                <div className="absolute inset-y-0 left-0 w-[2px] bg-ink-900" />
-                <div className="absolute inset-y-0 right-0 w-[2px] bg-ink-900" />
-              </div>
-              <div className="absolute -left-[9px] top-0 h-[5px] w-[18px] rounded-[2px] bg-ink-900" />
-              <div className="absolute -bottom-[3px] -left-[15px] h-[9px] w-[30px] rounded-[2px] bg-ink-900" />
-              <motion.div
-                className="absolute bottom-[6px] left-[7px] h-[4px] w-[6px] rounded-t-full bg-accent-500"
-                animate={moving ? { opacity: [1, 0.25, 1] } : { opacity: 0.35 }}
-                transition={moving ? { duration: 0.9, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.3 }}
-              />
-            </motion.div>
-          </div>
+        {/* other tenants' stacks */}
+        {OTHERS.map((o) =>
+          Array.from({ length: o.n }, (_, k) => (
+            <g key={o.x + '-' + k} transform={`translate(${o.x - CW / 2} ${bottomAt(k) - CH})`}>
+              <Carton mine={false} />
+            </g>
+          )),
         )}
-        {/* carriage, with the carton it is carrying */}
-        {size && (
-          <motion.div aria-hidden className="pointer-events-none absolute left-0 top-0 z-20" style={{ x: cx, y: cy }}>
-            <div className="relative -translate-x-1/2" style={{ width: size.w, height: size.h }}>
-              <AnimatePresence>
-                {holding && (
-                  <motion.div
-                    key="load"
-                    initial={false}
-                    exit={{ opacity: 0, transition: { duration: 0.12 } }}
-                    style={{ scale: lift }}
-                    className="absolute inset-0 rounded-[2px] border border-ink-300 bg-white shadow-[0_8px_16px_-8px_rgba(10,18,64,0.45)]"
-                  >
-                    <Seams mine />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-              <div className="absolute -left-[4px] -right-[4px] top-full mt-px h-[3px] rounded-[1px] bg-ink-900" />
-            </div>
-          </motion.div>
+
+        {/* your bays: held outlines, then your cartons */}
+        {heldOutlines.map((m) => (
+          <rect key={'h' + m.i} x={m.x - CW / 2} y={bottomAt(m.level) - CH} width={CW} height={CH - 1} rx={2} fill="none" stroke={ORANGE} strokeDasharray="4 3" />
+        ))}
+        {MINE.map((m, i) =>
+          placed.includes(i) ? (
+            <g key={'m' + i} transform={`translate(${m.x - CW / 2} ${bottomAt(m.level) - CH})`}>
+              <Carton mine />
+            </g>
+          ) : null,
         )}
-      </div>
+
+        {/* a carton waiting on the dock: arrives from the left, leaves to the left */}
+        <AnimatePresence>
+          {atDock && (
+            <motion.g key="dock" initial={{ x: -40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -40, opacity: 0 }} transition={{ duration: 0.45, ease: SOFT }}>
+              <g transform={`translate(${DOCK - CW / 2} ${FLOOR - CH})`}>
+                <Carton mine />
+              </g>
+            </motion.g>
+          )}
+        </AnimatePresence>
+
+        {/* gantry crane: legs on floor rails, beam across the top */}
+        <g fill={INK}>
+          <path d="M10 262 L20 40 H28 L24 262 Z" />
+          <path d="M510 262 L500 40 H492 L496 262 Z" />
+          <rect x={2} y={258} width={32} height={6} rx={2} />
+          <rect x={486} y={258} width={32} height={6} rx={2} />
+          <rect x={6} y={30} width={508} height={14} rx={2} />
+          <path d="M27 44 H50 L26 66 Z" />
+          <path d="M493 44 H470 L494 66 Z" />
+        </g>
+        <rect x={6} y={44} width={508} height={2} fill={ORANGE} />
+
+        {/* trolley and cables */}
+        <motion.g style={{ x: tx }}>
+          <rect x={-20} y={38} width={40} height={14} rx={2} fill={INK} />
+          <rect x={-14} y={41} width={4} height={4} rx={1} fill={moving ? ORANGE : '#5A6276'} />
+          <motion.rect x={-7} y={TROLLEY_Y} width={1.5} height={1} fill={INK} style={{ scaleY: cable, originY: 0 }} />
+          <motion.rect x={5.5} y={TROLLEY_Y} width={1.5} height={1} fill={INK} style={{ scaleY: cable, originY: 0 }} />
+        </motion.g>
+
+        {/* hook block and the load hanging from it */}
+        <motion.g style={{ x: tx, y: hy }}>
+          <rect x={-10} y={0} width={20} height={10} rx={2} fill={ORANGE} />
+          <path d="M0 10 V16 a3.5 3.5 0 1 1 -3.5 3.5" fill="none" stroke={INK} strokeWidth={2} />
+        </motion.g>
+        <motion.g style={{ x: tx, y: loadY }}>
+          <motion.g style={{ rotate: sway, originX: 0.5, originY: 0 }}>
+            <rect x={-CW / 2} y={0} width={CW} height={1} fill="none" />
+            {holding && (
+              <g>
+                <line x1={0} y1={0} x2={-CW / 2 + 4} y2={HANG - 14} stroke={INK} strokeWidth={1.2} />
+                <line x1={0} y1={0} x2={CW / 2 - 4} y2={HANG - 14} stroke={INK} strokeWidth={1.2} />
+                <g transform={`translate(${-CW / 2} ${HANG - 14})`}>
+                  <Carton mine />
+                </g>
+              </g>
+            )}
+          </motion.g>
+        </motion.g>
+      </svg>
 
       <Timeline t={t} phase={phase} showDot={showDot} />
 
@@ -393,7 +361,7 @@ const STEPS = [
 export default function HeldForYourDates() {
   return (
     <section className="section-y border-y border-ink-200 bg-white">
-      <div className="container-x grid items-center gap-10 lg:grid-cols-[1fr_1.3fr] lg:gap-14">
+      <div className="container-x grid items-center gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
         <Reveal>
           <h2 className="semi-wide section-h font-extrabold leading-[1.05]">
             Your space,
@@ -420,8 +388,8 @@ export default function HeldForYourDates() {
             Find space <ArrowRight className="h-4 w-4" />
           </Link>
         </Reveal>
-        <Reveal delay={0.1}>
-          <Rack />
+        <Reveal delay={0.1} className="w-full max-w-[520px] lg:justify-self-end">
+          <CraneScene />
         </Reveal>
       </div>
     </section>
