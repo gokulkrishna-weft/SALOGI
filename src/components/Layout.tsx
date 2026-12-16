@@ -58,7 +58,9 @@ function NotificationBell({ light }: { light: boolean }) {
             initial={{ opacity: 0, y: 8, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8 }}
-            className="absolute right-0 top-12 w-[22rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-ink-200 bg-white text-ink-900 shadow-lift"
+            // Phones: a full-width panel under the navbar, so it never runs off the screen edge.
+            // Tablet and up: a dropdown anchored to the bell.
+            className="fixed inset-x-3 top-[76px] z-50 overflow-hidden rounded-lg border border-ink-200 bg-white text-ink-900 shadow-lift sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-[22rem]"
           >
             <div className="flex items-center justify-between border-b border-ink-100 px-4 py-3">
               <p className="font-semibold">Notifications</p>
@@ -68,7 +70,8 @@ function NotificationBell({ light }: { light: boolean }) {
                 </button>
               )}
             </div>
-            <div className="max-h-96 overflow-y-auto">
+            {/* on phones, leave room for the bottom tab bar */}
+            <div className="max-h-[calc(100svh-230px)] overflow-y-auto sm:max-h-96">
               {notifications.slice(0, 6).map((n) => (
                 <button
                   key={n.id}
