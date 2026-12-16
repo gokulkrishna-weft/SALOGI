@@ -114,8 +114,8 @@ function Rack({ capacity }: { capacity: number }) {
     const c = box.current?.getBoundingClientRect();
     const s = slotEls.current[idx]?.getBoundingClientRect();
     if (!c || !s) return null;
-    // the carton sits 2px below the slot top and 4px above it is the pallet base
-    return { x: s.left - c.left + s.width / 2, y: s.top - c.top + 2, w: s.width, h: s.height - 6 };
+    // slotEls hold each slot's carton footprint, so the carried carton matches the ones in the rack at every screen size
+    return { x: s.left - c.left + s.width / 2, y: s.top - c.top, w: s.width, h: s.height };
   };
 
   // keep the crane in place when the layout changes size
@@ -256,16 +256,19 @@ function Rack({ capacity }: { capacity: number }) {
           <div key={level} className="relative">
             <div className="grid grid-cols-3 gap-0">
               {[0, 1, 2].map((bay) => (
-                <div key={bay} className="grid grid-cols-4 gap-[6px] border-x-[4px] border-white/80 px-[6px] pt-[12px]">
+                <div key={bay} className="grid grid-cols-4 gap-[3px] border-x-[3px] border-white/80 px-[3px] pt-[6px] sm:gap-[6px] sm:border-x-[4px] sm:px-[6px] sm:pt-[12px]">
                   {[0, 1, 2, 3].map((pos) => {
                     const idx = level * PER_LEVEL + bay * 4 + pos;
                     const occupied = rented.has(idx);
                     const isMine = mineSet.has(idx);
                     const drop = isMine ? Math.max(0, mine.indexOf(idx) - growFrom.current) * 0.03 : 0.25 + idx * 0.012;
                     return (
-                      <div key={pos} ref={(el) => (slotEls.current[idx] = el)} className="relative flex aspect-square flex-col justify-end">
-                        {/* empty slot outline */}
-                        {!occupied && !isMine && <div className="absolute inset-x-0 bottom-[4px] top-[2px] rounded-[2px] border border-dashed border-white/25" />}
+                      <div key={pos} className="relative flex aspect-square flex-col justify-end">
+                        {/* the carton's footprint: drawn as a dashed outline when the slot is free, and measured to place the crane */}
+                        <div
+                          ref={(el) => (slotEls.current[idx] = el)}
+                          className={cn('absolute inset-x-0 bottom-[5px] top-[1px] rounded-[2px] border border-dashed sm:bottom-[8px] sm:top-[2px]', !occupied && !isMine ? 'border-white/25' : 'border-transparent')}
+                        />
                         <AnimatePresence>
                           {(occupied || isMine) && (
                             <motion.div
@@ -274,14 +277,14 @@ function Rack({ capacity }: { capacity: number }) {
                               animate={{ y: 0, opacity: 1 }}
                               exit={{ y: -14, opacity: 0, transition: { duration: 0.15 } }}
                               transition={{ type: 'spring', stiffness: 520, damping: 30, delay: reduce ? 0 : drop }}
-                              className={cn('relative mb-[4px] mt-[2px] flex-1 rounded-[2px]', isMine ? 'bg-white' : 'bg-brand-900/70')}
+                              className={cn('relative mb-[2px] mt-[1px] flex-1 rounded-[2px] sm:mb-[4px] sm:mt-[2px]', isMine ? 'bg-white' : 'bg-brand-900/70')}
                             >
                               <Seams mine={isMine} />
                             </motion.div>
                           )}
                         </AnimatePresence>
                         {/* pallet base */}
-                        <div className={cn('h-[4px] rounded-[1px]', isMine ? 'bg-accent-400' : 'bg-white/30')} />
+                        <div className={cn('h-[3px] rounded-[1px] sm:h-[4px]', isMine ? 'bg-accent-400' : 'bg-white/30')} />
                       </div>
                     );
                   })}
@@ -289,7 +292,7 @@ function Rack({ capacity }: { capacity: number }) {
               ))}
             </div>
             {/* orange beam */}
-            <div className="h-[8px] bg-accent-500" />
+            <div className="h-[5px] bg-accent-500 sm:h-[8px]" />
           </div>
         ))}
         {/* floor */}
@@ -310,7 +313,7 @@ function Rack({ capacity }: { capacity: number }) {
             <motion.div className="absolute -top-[10px] bottom-0 left-0" style={{ x: cx }}>
               {/* twin-rail mast, rising from the floor */}
               <motion.div
-                className="absolute inset-y-0 -left-[4px] w-[8px] origin-bottom"
+                className="absolute inset-y-0 -left-[3px] w-[6px] origin-bottom sm:-left-[4px] sm:w-[8px]"
                 initial={{ scaleY: 0 }}
                 animate={seen ? { scaleY: 1 } : undefined}
                 transition={{ ...INTRO.mast, ease: SOFT_EASE }}
@@ -320,16 +323,16 @@ function Rack({ capacity }: { capacity: number }) {
               </motion.div>
               {/* top trolley */}
               <motion.div
-                className="absolute -left-[9px] top-0 h-[5px] w-[18px] rounded-[2px] bg-white"
+                className="absolute -left-[7px] top-0 h-[4px] w-[14px] rounded-[2px] bg-white sm:-left-[9px] sm:h-[5px] sm:w-[18px]"
                 initial={{ opacity: 0, y: -4 }}
                 animate={seen ? { opacity: 1, y: 0 } : undefined}
                 transition={{ ...INTRO.lock, ease: SOFT_EASE }}
               />
               {/* drive unit with beacon */}
               <motion.div className="absolute inset-0" initial={{ opacity: 0, y: 6 }} animate={seen ? { opacity: 1, y: 0 } : undefined} transition={{ ...INTRO.drive, ease: SOFT_EASE }}>
-                <div className="absolute -bottom-[4px] -left-[15px] h-[9px] w-[30px] rounded-[2px] bg-white" />
+                <div className="absolute -bottom-[3px] -left-[11px] h-[7px] w-[22px] rounded-[2px] bg-white sm:-bottom-[4px] sm:-left-[15px] sm:h-[9px] sm:w-[30px]" />
                 <motion.div
-                  className="absolute bottom-[5px] left-[7px] h-[4px] w-[6px] rounded-t-full bg-accent-400"
+                  className="absolute bottom-[4px] left-[5px] h-[3px] w-[5px] rounded-t-full bg-accent-400 sm:bottom-[5px] sm:left-[7px] sm:h-[4px] sm:w-[6px]"
                   animate={moving ? { opacity: [1, 0.25, 1] } : { opacity: 0.35 }}
                   transition={moving ? { duration: 0.9, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.3 }}
                 />
@@ -361,7 +364,7 @@ function Rack({ capacity }: { capacity: number }) {
                   )}
                 </AnimatePresence>
                 {/* forks */}
-                <div className="absolute -left-[5px] -right-[5px] top-full mt-[1px] h-[3px] rounded-[1px] bg-white" />
+                <div className="absolute -left-[3px] -right-[3px] top-full mt-px h-[2px] rounded-[1px] bg-white sm:-left-[5px] sm:-right-[5px] sm:h-[3px]" />
               </div>
             </motion.div>
           </div>
