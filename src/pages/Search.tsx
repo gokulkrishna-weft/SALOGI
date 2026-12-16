@@ -2,7 +2,7 @@ import { motion } from 'framer-motion';
 import { Check, LayoutGrid, List, Map as MapIcon, PackageSearch, RotateCcw, Search as SearchIcon, SlidersHorizontal, Star, X, Zap } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Button, EmptyState, Img, Modal, Skeleton } from '../components/ui';
+import { Button, EmptyState, Img, Modal, Skeleton, StickyPanel } from '../components/ui';
 import { WarehouseCard } from '../components/WarehouseCard';
 import { CITIES, FACILITIES, STORAGE_TYPES } from '../data/catalog';
 import { minPrice } from '../data/warehouses';
@@ -17,6 +17,7 @@ export default function Search() {
   const [results, setResults] = useState<Warehouse[] | null>(null);
   const [view, setView] = useState<View>('grid');
   const [drawer, setDrawer] = useState(false);
+  const [allFacilities, setAllFacilities] = useState(false);
   const [q, setQ] = useState(params.get('q') ?? '');
 
   const filters: SearchFilters = useMemo(
@@ -124,7 +125,7 @@ export default function Search() {
       <section>
         <p className="label">Facilities</p>
         <div className="space-y-1">
-          {FACILITIES.map((f) => {
+          {FACILITIES.filter((f, i) => allFacilities || i < 6 || filters.facilities?.includes(f)).map((f) => {
             const on = filters.facilities?.includes(f);
             return (
               <button key={f} onClick={() => toggleFacility(f)} className="flex w-full items-center gap-3 rounded-lg px-1 py-1.5 text-left text-sm text-ink-700 hover:text-ink-900">
@@ -134,17 +135,22 @@ export default function Search() {
             );
           })}
         </div>
+        {FACILITIES.length > 6 && (
+          <button onClick={() => setAllFacilities((v) => !v)} className="mt-2 px-1 text-sm font-semibold text-brand-600 hover:text-brand-800">
+            {allFacilities ? 'Show fewer' : `Show all ${FACILITIES.length}`}
+          </button>
+        )}
       </section>
     </div>
   );
 
   return (
-    <div className="container-x pb-20">
+    <div className="container-wide pb-20">
       {/* Header + search box */}
       <div className="flex flex-col gap-5 pb-6 pt-8 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="semi-wide text-3xl font-extrabold sm:text-[40px]">{filters.city ? `Warehouses in ${filters.city}` : 'All warehouses'}</h1>
-          <p className="mt-1.5 text-ink-500">
+          <p className="mt-1.5 text-ink-500 sm:hidden">
             {results ? `${results.length} verified ${results.length === 1 ? 'space' : 'spaces'}` : 'Searching…'}
             {params.get('start') && params.get('end') && (
               <>
@@ -172,6 +178,14 @@ export default function Search() {
           <SlidersHorizontal className="h-4 w-4" /> Filters {activeCount > 0 && <span className="grid h-5 w-5 place-items-center rounded-full bg-brand-600 text-[10px] text-white">{activeCount}</span>}
         </button>
         <div className="no-scrollbar hidden flex-1 items-center gap-2 overflow-x-auto sm:flex">
+          <p className="shrink-0 px-2 text-[14px] text-ink-500">
+            <span className="font-semibold text-ink-900">{results ? `${results.length} verified ${results.length === 1 ? 'space' : 'spaces'}` : 'Searching…'}</span>
+            {params.get('start') && params.get('end') && (
+              <>
+                {' '}for {fmtDate(params.get('start')!)} to {fmtDate(params.get('end')!)}
+              </>
+            )}
+          </p>
           {filters.city && <ActiveChip label={filters.city} onClear={() => set('city', '')} />}
           {filters.type && <ActiveChip label={STORAGE_TYPES[filters.type].label} onClear={() => set('type', '')} />}
           {filters.capacity && <ActiveChip label={`≥ ${filters.capacity} units free`} onClear={() => set('capacity', '')} />}
@@ -211,12 +225,14 @@ export default function Search() {
 
       <div className="grid gap-8 lg:grid-cols-[280px_1fr]">
         <aside className="hidden lg:block">
-          <div className="card sticky top-[150px] max-h-[calc(100vh-170px)] overflow-y-auto p-5">{FilterPanel}</div>
+          <StickyPanel offset={148}>
+            <div className="card p-5">{FilterPanel}</div>
+          </StickyPanel>
         </aside>
 
         <div>
           {!results ? (
-            <div className={cn('grid gap-6', view === 'list' ? 'grid-cols-1' : 'sm:grid-cols-2 xl:grid-cols-3')}>
+            <div className={cn('grid gap-6', view === 'list' ? 'grid-cols-1' : 'grid-cols-[repeat(auto-fill,minmax(260px,1fr))]')}>
               {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="card overflow-hidden">
                   <Skeleton className="aspect-[16/10] rounded-none" />
@@ -242,7 +258,7 @@ export default function Search() {
           ) : view === 'map' ? (
             <MapView list={results} carry={carry} />
           ) : (
-            <div className={cn('grid gap-6', view === 'list' ? 'grid-cols-1' : 'sm:grid-cols-2 xl:grid-cols-3')}>
+            <div className={cn('grid gap-6', view === 'list' ? 'grid-cols-1' : 'grid-cols-[repeat(auto-fill,minmax(260px,1fr))]')}>
               {results.map((w) => (
                 <WarehouseCard key={w.id} w={w} layout={view} query={carry} />
               ))}

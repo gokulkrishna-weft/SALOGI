@@ -16,6 +16,9 @@ export function WarehouseCard({ w, layout = 'grid', query = '' }: { w: Warehouse
   const total = w.zones.reduce((a, x) => a + x.total, 0);
   const pct = Math.round((free / total) * 100);
   const list = layout === 'list';
+  const words = w.name.split(' ');
+  const last = words.pop();
+  const head = words.join(' ');
 
   return (
     <Link
@@ -44,7 +47,7 @@ export function WarehouseCard({ w, layout = 'grid', query = '' }: { w: Warehouse
 
       <div className="flex flex-1 flex-col p-5">
         <div className="flex items-start justify-between gap-3">
-          <p className="text-[13px] text-ink-500">
+          <p className="min-w-0 truncate text-[13px] text-ink-500" title={`${w.district}, ${w.city}`}>
             {w.district}, {w.city}
           </p>
           <span className="flex shrink-0 items-center gap-1 text-[13px] font-semibold tabular-nums">
@@ -53,12 +56,17 @@ export function WarehouseCard({ w, layout = 'grid', query = '' }: { w: Warehouse
             <span className="font-normal text-ink-400">({w.reviews})</span>
           </span>
         </div>
-        <h3 className="mt-1 text-[17px] font-bold leading-snug">
-          {w.name}
-          {w.verified && <BadgeCheck className="mb-0.5 ml-1.5 inline h-4 w-4 text-brand-600" aria-label="Verified" />}
+        {/* grid cards reserve two lines for the name so the rows below line up across a row of cards */}
+        <h3 className={cn('mt-1 text-[17px] font-bold leading-snug', !list && 'line-clamp-2 min-h-[2.75em]')}>
+          {head && `${head} `}
+          {/* the tick stays glued to the last word so it never wraps onto a line by itself */}
+          <span className="whitespace-nowrap">
+            {last}
+            {w.verified && <BadgeCheck className="mb-0.5 ml-1.5 inline h-4 w-4 text-brand-600" aria-label="Verified" />}
+          </span>
         </h3>
 
-        <p className="mt-2 text-[13px] text-ink-500">{types.map((t) => STORAGE_TYPES[t].short).join(', ')}</p>
+        <p className="mt-1.5 truncate text-[13px] text-ink-500">{types.map((t) => STORAGE_TYPES[t].short).join(', ')}</p>
         {list && <p className="mt-3 line-clamp-2 max-w-[60ch] text-[14px] text-ink-500">{w.description}</p>}
 
         <div className="mt-auto pt-5">
@@ -70,8 +78,9 @@ export function WarehouseCard({ w, layout = 'grid', query = '' }: { w: Warehouse
           <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-ink-100">
             <div className="h-full rounded-full bg-brand-600" style={{ width: `${pct}%` }} />
           </div>
-          <p className="mt-4 text-[14px] text-ink-500">
-            From <span className="semi-wide text-[20px] font-extrabold text-ink-900 tabular-nums">SAR {z.pricePerUnit}</span> {perUnit(z.unit)}
+          <p className="mt-4 text-[12px] text-ink-500">From</p>
+          <p className="whitespace-nowrap text-[13px] text-ink-500">
+            <span className="semi-wide text-[20px] font-extrabold text-ink-900 tabular-nums">SAR {z.pricePerUnit}</span> {perUnit(z.unit)}
           </p>
         </div>
       </div>

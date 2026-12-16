@@ -2,12 +2,11 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { BadgeCheck, Check, ChevronLeft, ChevronRight, Clock, Images, Loader2, MapPin, Minus, Plus, Share2, ShieldCheck, Star, X, Zap } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { PriceSummary } from '../components/booking';
-import { Button, EmptyState, Img, Skeleton } from '../components/ui';
+import { Button, EmptyState, Img, Skeleton, StickyPanel } from '../components/ui';
 import { STORAGE_TYPES } from '../data/catalog';
 import { minRentalLabel } from '../data/warehouses';
-import { addMonths, cn, fmtDate, minEndDate, num, perUnit, today, unitLabel } from '../lib/format';
-import { calcPrice } from '../lib/pricing';
+import { addMonths, cn, fmtDate, minEndDate, num, perUnit, sar, today, unitLabel } from '../lib/format';
+import { calcPrice, durationLabel } from '../lib/pricing';
 import { checkAvailability, getWarehouse, type AvailabilityResult } from '../services/api';
 import { toast, useApp } from '../store';
 import type { Warehouse } from '../types';
@@ -200,9 +199,9 @@ function Detail({ w }: { w: Warehouse }) {
           </div>
 
           <aside id="book" className="scroll-mt-24">
-            <div className="lg:sticky lg:top-[96px]">
+            <StickyPanel offset={84}>
               <BookingPanel w={w} />
-            </div>
+            </StickyPanel>
           </aside>
         </div>
       </div>
@@ -360,57 +359,72 @@ function BookingPanel({ w }: { w: Warehouse }) {
     } else navigate(target);
   };
 
+  const statusText = checking
+    ? 'Checking free space for your dates'
+    : tooShort
+      ? `The shortest rental here is ${minRentalLabel(w.minDays)}. Choose an end date on or after ${fmtDate(minEnd)}.`
+      : avail?.ok
+        ? `${num(capacity)} ${unitLabel(zone.unit, capacity)} free for your dates`
+        : avail?.message;
+  const bad = !checking && (tooShort || !avail?.ok);
+
+  // Compact on purpose: on desktop the whole panel, including "Request booking", fits a laptop screen
+  // while it sticks beside the page, so there is never a scroll area inside it.
   return (
-    <div className="overflow-hidden rounded-lg border border-ink-200 bg-white shadow-lift">
-      <div className="border-b border-ink-200 p-5">
+    <div className="rounded-lg border border-ink-200 bg-white shadow-lift">
+      <div className="border-b border-ink-200 px-5 py-[clamp(12px,1.8vh,16px)]">
         <p className="text-[14px] text-ink-500">
-          <span className="semi-wide text-[26px] font-extrabold text-ink-900 tabular-nums">SAR {zone.pricePerUnit}</span> {perUnit(zone.unit)}
+          <span className="semi-wide text-[24px] font-extrabold text-ink-900 tabular-nums">SAR {zone.pricePerUnit}</span> {perUnit(zone.unit)}
         </p>
-        {w.instantApproval && (
-          <p className="mt-1 flex items-center gap-1.5 text-[13px] font-medium text-ink-700">
-            <Zap className="h-3.5 w-3.5 text-accent-500" /> Owner usually approves within 2 hours
-          </p>
-        )}
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-ink-500">
+          <span>Shortest rental: {minRentalLabel(w.minDays)}</span>
+          {w.instantApproval && (
+            <span className="flex items-center gap-1 font-medium text-ink-700">
+              <Zap className="h-3 w-3 text-accent-500" /> Approves within 2 hours
+            </span>
+          )}
+        </p>
       </div>
 
-      <div className="space-y-5 p-5">
-        <div>
-          <p className="label">Storage zone</p>
-          <div className="space-y-2">
+      <div className="space-y-[clamp(10px,1.9vh,16px)] px-5 py-[clamp(14px,2.4vh,20px)]">
+        <fieldset>
+          <legend className="label">Storage zone</legend>
+          <div className="grid grid-cols-2 gap-2">
             {w.zones.map((z) => {
-              const T = STORAGE_TYPES[z.type];
               const on = z.id === zoneId;
               return (
                 <button
                   key={z.id}
+                  type="button"
+                  aria-pressed={on}
+                  title={`${z.name}, ${STORAGE_TYPES[z.type].label}`}
                   onClick={() => {
                     setZoneId(z.id);
                     if (z.unit !== zone.unit) setCapacity(z.unit === 'sqm' ? 100 : 20);
                   }}
-                  className={cn('flex w-full items-center gap-3 rounded-md border px-3.5 py-3 text-left transition-colors', on ? 'border-brand-600 bg-brand-50' : 'border-ink-200 hover:border-ink-400')}
+                  className={cn('rounded-md border px-3 py-2 text-left transition-colors', on ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600' : 'border-ink-200 hover:border-ink-400')}
                 >
-                  <span className={cn('grid h-4 w-4 shrink-0 place-items-center rounded-full border-2', on ? 'border-brand-600' : 'border-ink-300')}>{on && <span className="h-2 w-2 rounded-full bg-brand-600" />}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px] font-semibold">{z.name}</span>
-                    <span className="block text-[12px] text-ink-500">
-                      {T.label}, {num(z.available)} {unitLabel(z.unit)} free
+                  <span className="block truncate text-[13px] font-semibold">{z.name}</span>
+                  <span className="mt-0.5 flex items-baseline justify-between gap-2 text-[12px]">
+                    <span className="font-semibold tabular-nums text-ink-900">SAR {z.pricePerUnit}</span>
+                    <span className="truncate text-ink-500">
+                      {num(z.available)} {z.unit === 'sqm' ? 'm² free' : 'free'}
                     </span>
                   </span>
-                  <span className="text-[14px] font-semibold tabular-nums">SAR {z.pricePerUnit}</span>
                 </button>
               );
             })}
           </div>
-        </div>
+        </fieldset>
 
         <div>
           <p className="label">How much space ({zone.unit === 'sqm' ? 'm²' : 'pallets'})</p>
           <div className="flex items-center rounded-md border border-ink-200">
-            <button onClick={() => setCapacity((c) => Math.max(1, c - (zone.unit === 'sqm' ? 10 : 1)))} className="grid h-11 w-11 place-items-center text-ink-500 hover:text-ink-900" aria-label="Less">
+            <button onClick={() => setCapacity((c) => Math.max(1, c - (zone.unit === 'sqm' ? 10 : 1)))} className="grid h-10 w-11 place-items-center text-ink-500 hover:text-ink-900" aria-label="Less">
               <Minus className="h-4 w-4" />
             </button>
-            <input value={capacity} onChange={(e) => setCapacity(Math.max(0, Number(e.target.value.replace(/\D/g, '')) || 0))} inputMode="numeric" className="h-11 flex-1 border-x border-ink-200 text-center text-[16px] font-semibold tabular-nums outline-none" aria-label="Capacity" />
-            <button onClick={() => setCapacity((c) => c + (zone.unit === 'sqm' ? 10 : 1))} className="grid h-11 w-11 place-items-center text-ink-500 hover:text-ink-900" aria-label="More">
+            <input value={capacity} onChange={(e) => setCapacity(Math.max(0, Number(e.target.value.replace(/\D/g, '')) || 0))} inputMode="numeric" className="h-10 flex-1 border-x border-ink-200 text-center text-[16px] font-semibold tabular-nums outline-none" aria-label="Capacity" />
+            <button onClick={() => setCapacity((c) => c + (zone.unit === 'sqm' ? 10 : 1))} className="grid h-10 w-11 place-items-center text-ink-500 hover:text-ink-900" aria-label="More">
               <Plus className="h-4 w-4" />
             </button>
           </div>
@@ -421,7 +435,7 @@ function BookingPanel({ w }: { w: Warehouse }) {
             <span className="label">Start</span>
             <input
               type="date"
-              className="input"
+              className="input py-2"
               min={today()}
               value={start}
               onChange={(e) => {
@@ -432,38 +446,31 @@ function BookingPanel({ w }: { w: Warehouse }) {
           </label>
           <label>
             <span className="label">End</span>
-            <input type="date" className="input" min={minEnd} value={end} onChange={(e) => setEnd(e.target.value)} />
+            <input type="date" className="input py-2" min={minEnd} value={end} onChange={(e) => setEnd(e.target.value)} />
           </label>
-          <p className="col-span-2 -mt-1 text-[13px] text-ink-500">
-            Shortest rental: {minRentalLabel(w.minDays)}. The earliest end date is {fmtDate(minEnd)}.
+        </div>
+
+        <p className={cn('flex items-start gap-2 text-[13px] font-medium', checking ? 'text-ink-500' : bad ? 'text-rose-700' : 'text-emerald-700')} aria-live="polite">
+          {checking ? <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin" /> : bad ? <X className="mt-0.5 h-4 w-4 shrink-0" /> : <Check className="mt-0.5 h-4 w-4 shrink-0" />}
+          {statusText}
+        </p>
+
+        <div className="border-t border-ink-200 pt-[clamp(10px,1.9vh,16px)]">
+          <div className="flex items-end justify-between gap-4">
+            <span className="text-[13px] font-semibold">Total due in advance</span>
+            <span className="font-display text-2xl font-bold tabular-nums text-ink-900">{sar(price.total, { decimals: true })}</span>
+          </div>
+          <p className="mt-1 text-right text-[12px] text-ink-500">
+            Storage for {durationLabel(price.months, price.extraDays)} {sar(price.storage)} + VAT {sar(price.vat, { decimals: true })}
           </p>
         </div>
 
-        <div
-          className={cn(
-            'flex items-start gap-2.5 rounded-md px-3.5 py-3 text-[14px]',
-            checking ? 'bg-ink-50 text-ink-500' : tooShort || !avail?.ok ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-800',
-          )}
-          aria-live="polite"
-        >
-          {checking ? <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin" /> : tooShort || !avail?.ok ? <X className="mt-0.5 h-4 w-4 shrink-0" /> : <Check className="mt-0.5 h-4 w-4 shrink-0" />}
-          <span>
-            {checking
-              ? 'Checking free space for your dates'
-              : tooShort
-                ? `The shortest rental here is ${minRentalLabel(w.minDays)}. Choose an end date on or after ${fmtDate(minEnd)}.`
-                : avail?.ok
-                  ? `${num(capacity)} ${unitLabel(zone.unit, capacity)} free from ${fmtDate(start)} to ${fmtDate(end)}.`
-                  : avail?.message}
-          </span>
+        <div>
+          <Button full size="lg" disabled={!ok} onClick={request}>
+            Request booking
+          </Button>
+          <p className="mt-2 text-center text-[12px] text-ink-500">You won’t pay anything until the owner approves and you sign.</p>
         </div>
-
-        <PriceSummary p={price} compact />
-
-        <Button full size="lg" disabled={!ok} onClick={request}>
-          Request booking
-        </Button>
-        <p className="text-center text-[13px] text-ink-500">You won’t pay anything until the owner approves and you sign.</p>
       </div>
     </div>
   );

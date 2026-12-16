@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2, Info, Loader2, X, XCircle, type LucideIcon } from 'lucide-react';
-import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { cn } from '../lib/format';
 import { STATUS_META } from '../lib/pricing';
@@ -149,6 +149,33 @@ export function Img({ src, alt, className }: { src: string; alt: string; classNa
 }
 
 /* ---------- Skeleton / Empty ---------- */
+
+/**
+ * Desktop side panel that sticks `offset` px from the top. When the screen is too short for the whole
+ * panel it sticks by its bottom edge instead, so nothing is cut off and the panel never scrolls inside.
+ */
+export function StickyPanel({ offset, className, children }: { offset: number; className?: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [top, setTop] = useState(offset);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => setTop(Math.min(offset, window.innerHeight - el.offsetHeight - 12));
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    window.addEventListener('resize', fit);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', fit);
+    };
+  }, [offset]);
+  return (
+    <div ref={ref} className={cn('lg:sticky', className)} style={{ top }}>
+      {children}
+    </div>
+  );
+}
 
 export const Skeleton = ({ className }: { className?: string }) => <div className={cn('animate-pulse rounded-xl bg-ink-200/60', className)} />;
 

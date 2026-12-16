@@ -177,7 +177,7 @@ function Navbar() {
 
   return (
     <header className={cn('fixed inset-x-0 top-0 z-50 transition-all duration-300', light ? 'bg-transparent' : 'border-b border-ink-200/70 bg-white/80 shadow-[0_1px_0_rgba(0,0,0,.02)] backdrop-blur-xl')}>
-      <div className="container-x flex h-[72px] items-center justify-between gap-4">
+      <div className={cn(pathname === '/search' ? 'container-wide' : 'container-x', 'flex h-[72px] items-center justify-between gap-4')}>
         <Link to="/" aria-label="Salogi home">
           <Logo light={light} />
         </Link>

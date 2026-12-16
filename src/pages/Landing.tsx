@@ -128,14 +128,15 @@ function Hero() {
 
   return (
     <section className="relative overflow-hidden bg-brand-600 text-white">
-      <div className="container-x relative grid gap-14 pb-20 pt-32 lg:grid-cols-[1fr_1.05fr] lg:gap-16 lg:pb-24 lg:pt-36">
+      {/* Desktop: type and spacing scale with viewport height, so the whole hero fits on short laptop screens and keeps the same layout on large monitors. */}
+      <div className="container-x relative grid gap-14 pb-16 pt-28 lg:grid-cols-[1fr_1.05fr] lg:gap-16 lg:pb-[clamp(32px,6vh,72px)] lg:pt-[calc(72px+clamp(24px,5vh,64px))]">
         <div className="flex flex-col">
-          <h1 className="wide max-w-[13ch] text-[44px] font-black leading-[0.98] tracking-[-0.025em] sm:text-[64px] xl:text-[76px]">Rent warehouse space by the pallet.</h1>
-          <p className="mt-6 max-w-[46ch] text-[18px] leading-relaxed text-white/80">
+          <h1 className="wide max-w-[13ch] text-[44px] font-black leading-[0.98] tracking-[-0.025em] sm:text-[64px] lg:text-[length:clamp(44px,min(7.4vh,5vw),64px)]">Rent warehouse space by the pallet.</h1>
+          <p className="mt-6 max-w-[46ch] text-[18px] leading-relaxed text-white/80 lg:mt-[clamp(16px,2.6vh,28px)] lg:text-[length:clamp(16px,2.2vh,18px)]">
             Verified warehouses in Riyadh, Jeddah, Dammam and Khobar. Check free space for your dates, sign the agreement online and pay once.
           </p>
 
-          <form onSubmit={submit} className="mt-10 overflow-hidden rounded-lg bg-white text-ink-900 shadow-float">
+          <form onSubmit={submit} className="mt-10 overflow-hidden lg:mt-[clamp(20px,4vh,40px)] rounded-lg bg-white text-ink-900 shadow-float">
             <div className="grid grid-cols-2 divide-ink-200 sm:grid-cols-4 sm:divide-x">
               <label className={cn(field, 'border-b sm:border-b-0')}>
                 <span className={lbl}>City</span>
@@ -240,16 +241,16 @@ function StorageIndex() {
     from: Math.min(...WAREHOUSES.flatMap((w) => w.zones.filter((z) => z.type === k).map((z) => z.pricePerUnit))),
   }));
   return (
-    <section id="types" className="scroll-mt-24 py-24">
+    <section id="types" className="section-y scroll-mt-24">
       <div className="container-x">
         <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr] lg:items-end">
-          <h2 className="semi-wide max-w-[16ch] text-[36px] font-extrabold leading-[1.05] sm:text-[44px]">Pick the climate your goods need.</h2>
+          <h2 className="semi-wide max-w-[16ch] section-h font-extrabold leading-[1.05]">Pick the climate your goods need.</h2>
           <p className="max-w-[52ch] text-[17px] leading-relaxed text-ink-500 lg:justify-self-end">Each warehouse lists its storage zones separately, so you book the exact temperature range and pay only for that zone.</p>
         </div>
 
-        <div className="mt-12 overflow-hidden rounded-lg border border-ink-200 bg-white">
+        <div className="section-gap overflow-hidden rounded-lg border border-ink-200 bg-white">
           {rows.map(({ k, t, n, from }) => (
-            <Link key={k} to={`/search?type=${k}`} className="group grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-1 border-b border-ink-200 px-5 py-5 transition-colors last:border-0 hover:bg-ink-50 sm:px-7 md:grid-cols-[200px_1fr_160px_140px_24px]">
+            <Link key={k} to={`/search?type=${k}`} className="group grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-1 border-b border-ink-200 px-5 py-5 transition-colors last:border-0 hover:bg-ink-50 sm:px-7 md:grid-cols-[200px_1fr_190px_140px_24px] lg:py-[clamp(12px,2.2vh,20px)]">
               <span className="flex items-center gap-3">
                 <t.icon className="h-5 w-5 text-brand-600" />
                 <span className="text-[17px] font-bold">{t.label}</span>
@@ -281,17 +282,17 @@ const STEPS = [
 
 function HowItWorks() {
   return (
-    <section id="how" className="scroll-mt-24 bg-ink-900 py-24 text-white">
+    <section id="how" className="section-y scroll-mt-24 bg-ink-900 text-white">
       <div className="container-x">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-          <h2 className="semi-wide max-w-[18ch] text-[36px] font-extrabold leading-[1.05] sm:text-[44px]">From search to stored, all online.</h2>
+          <h2 className="semi-wide max-w-[18ch] section-h font-extrabold leading-[1.05]">From search to stored, all online.</h2>
           <p className="max-w-[44ch] text-[17px] leading-relaxed text-white/65">No site visits or email chains. Every document and receipt stays in your account.</p>
         </div>
-        <ol className="mt-14 grid gap-px overflow-hidden rounded-lg bg-white/10 sm:grid-cols-2 lg:grid-cols-5">
+        <ol className="section-gap grid gap-px overflow-hidden rounded-lg bg-white/10 sm:grid-cols-2 lg:grid-cols-5">
           {STEPS.map((s, i) => (
-            <li key={s.t} className="relative bg-ink-900 p-6 lg:min-h-[240px]">
+            <li key={s.t} className="relative bg-ink-900 p-6 lg:min-h-[clamp(190px,28vh,240px)]">
               <span className="wide block text-[40px] font-black leading-none text-accent-500 tabular-nums">{i + 1}</span>
-              <h3 className="mt-6 text-[18px] font-bold">{s.t}</h3>
+              <h3 className="mt-6 text-[18px] font-bold lg:mt-[clamp(16px,3vh,24px)]">{s.t}</h3>
               <p className="mt-2 text-[15px] leading-relaxed text-white/65">{s.d}</p>
             </li>
           ))}
@@ -306,15 +307,15 @@ function HowItWorks() {
 function Featured() {
   const list = WAREHOUSES.filter((w) => w.featured);
   return (
-    <section className="py-24">
+    <section className="section-y">
       <div className="container-x">
         <div className="flex items-end justify-between gap-4">
-          <h2 className="semi-wide text-[36px] font-extrabold leading-[1.05] sm:text-[44px]">Highest rated this month</h2>
+          <h2 className="semi-wide section-h font-extrabold leading-[1.05]">Highest rated this month</h2>
           <Link to="/search" className="hidden shrink-0 items-center gap-1.5 text-[15px] font-semibold text-brand-600 hover:text-brand-800 sm:flex">
             See all warehouses <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
-        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="section-gap grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {list.map((w) => (
             <WarehouseCard key={w.id} w={w} />
           ))}
@@ -345,10 +346,10 @@ function PricingExplained() {
     ['+', 'VAT at 15%', sar(vat)],
   ];
   return (
-    <section className="border-y border-ink-200 bg-white py-24">
+    <section className="section-y border-y border-ink-200 bg-white">
       <div className="container-x grid gap-12 lg:grid-cols-[1fr_1.2fr] lg:gap-24">
         <div>
-          <h2 className="semi-wide max-w-[14ch] text-[36px] font-extrabold leading-[1.05] sm:text-[44px]">The price you see is the price you pay.</h2>
+          <h2 className="semi-wide max-w-[14ch] section-h font-extrabold leading-[1.05]">The price you see is the price you pay.</h2>
           <p className="mt-5 max-w-[44ch] text-[17px] leading-relaxed text-ink-500">Owners set a rate per pallet or square metre. You see the full total before you send a request, and there are no broker fees.</p>
         </div>
         <div>
@@ -366,7 +367,7 @@ function PricingExplained() {
           </dl>
           <div className="mt-1 flex items-end justify-between gap-6 border-t-2 border-ink-900 pt-5">
             <p className="text-[15px] font-semibold">Total, paid once in advance</p>
-            <p className="wide text-[36px] font-black leading-none tabular-nums text-brand-600 sm:text-[44px]">{sar(sub + vat)}</p>
+            <p className="section-h wide font-black leading-none tabular-nums text-brand-600">{sar(sub + vat)}</p>
           </div>
         </div>
       </div>
@@ -378,10 +379,10 @@ function PricingExplained() {
 
 function Cities() {
   return (
-    <section className="py-24">
+    <section className="section-y">
       <div className="container-x">
-        <h2 className="semi-wide text-[36px] font-extrabold leading-[1.05] sm:text-[44px]">Four cities, close to ports and highways.</h2>
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <h2 className="semi-wide section-h font-extrabold leading-[1.05]">Four cities, close to ports and highways.</h2>
+        <div className="section-gap grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {CITIES.map((c) => {
             const list = WAREHOUSES.filter((w) => w.city === c.name);
             const free = list.reduce((a, w) => a + w.zones.reduce((b, z) => b + z.available, 0), 0);
@@ -413,9 +414,9 @@ function Cities() {
 
 function Quote() {
   return (
-    <section className="bg-brand-600 py-24 text-white">
+    <section className="section-y bg-brand-600 text-white">
       <div className="container-x grid gap-10 lg:grid-cols-[1.6fr_1fr] lg:items-end">
-        <blockquote className="semi-wide text-[28px] font-bold leading-[1.25] sm:text-[36px]">
+        <blockquote className="semi-wide text-[28px] font-bold leading-[1.25] sm:text-[36px] lg:text-[length:clamp(28px,4.4vh,36px)]">
           “Ramadan used to mean two weeks of phone calls to find overflow space. Now we add 60 pallets for two months and extend if sales run long.”
         </blockquote>
         <div className="flex items-center gap-4 lg:justify-self-end">
@@ -444,10 +445,10 @@ export const FAQS = [
 function FAQ() {
   const [open, setOpen] = useState<number | null>(0);
   return (
-    <section className="py-24">
+    <section className="section-y">
       <div className="container-x grid gap-12 lg:grid-cols-[1fr_1.6fr]">
         <div>
-          <h2 className="semi-wide text-[36px] font-extrabold leading-[1.05] sm:text-[44px]">Common questions</h2>
+          <h2 className="semi-wide section-h font-extrabold leading-[1.05]">Common questions</h2>
           <p className="mt-4 max-w-[36ch] text-[17px] text-ink-500">Something else? Our team answers within one business hour.</p>
           <Link to="/support" className="mt-6 inline-flex items-center gap-1.5 text-[15px] font-semibold text-brand-600 hover:text-brand-800">
             Contact support <ArrowRight className="h-4 w-4" />
@@ -479,9 +480,9 @@ function FAQ() {
 
 function Closing() {
   return (
-    <section className="pb-24">
+    <section className="section-b">
       <div className="container-x">
-        <div className="flex flex-col gap-8 rounded-lg bg-ink-900 px-7 py-12 text-white sm:px-12 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-8 rounded-lg bg-ink-900 px-7 py-12 text-white lg:py-[clamp(36px,6vh,48px)] sm:px-12 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="wide max-w-[20ch] text-[30px] font-black leading-[1.05] sm:text-[38px]">Need space next week? Start with one pallet.</h2>
             <p className="mt-3 text-[16px] text-white/65">Creating an account is free. You only pay when a booking is confirmed.</p>
