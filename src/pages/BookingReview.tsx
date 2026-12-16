@@ -25,7 +25,8 @@ export default function BookingReview() {
   const start = params.get('start') ?? '';
   const end = params.get('end') ?? '';
 
-  const [services, setServices] = useState<string[]>([]);
+  // services ticked on the warehouse page arrive pre-selected
+  const [services, setServices] = useState<string[]>(() => (params.get('services') ?? '').split(',').filter((id) => w?.services.some((s) => s.id === id)));
   const [goods, setGoods] = useState(GOODS[0]);
   const [notes, setNotes] = useState('');
   const [company, setCompany] = useState({
