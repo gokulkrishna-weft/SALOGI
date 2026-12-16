@@ -2,6 +2,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, BadgeCheck, Building2, ChevronDown, FileCheck2, Flame, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Reveal, RevealGroup, RevealItem } from '../components/Reveal';
 import { Button, Img } from '../components/ui';
 import { WarehouseCard } from '../components/WarehouseCard';
 import { CITIES, STORAGE_TYPES } from '../data/catalog';
@@ -243,14 +244,15 @@ function StorageIndex() {
   return (
     <section id="types" className="section-y scroll-mt-24">
       <div className="container-x">
-        <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr] lg:items-end">
+        <Reveal className="grid gap-6 lg:grid-cols-[1fr_1.4fr] lg:items-end">
           <h2 className="semi-wide max-w-[16ch] section-h font-extrabold leading-[1.05]">Pick the climate your goods need.</h2>
           <p className="max-w-[52ch] text-[17px] leading-relaxed text-ink-500 lg:justify-self-end">Each warehouse lists its storage zones separately, so you book the exact temperature range and pay only for that zone.</p>
-        </div>
+        </Reveal>
 
-        <div className="section-gap overflow-hidden rounded-lg border border-ink-200 bg-white">
+        <RevealGroup className="section-gap overflow-hidden rounded-lg border border-ink-200 bg-white" stagger={0.05}>
           {rows.map(({ k, t, n, from }) => (
-            <Link key={k} to={`/search?type=${k}`} className="group grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-1 border-b border-ink-200 px-5 py-5 transition-colors last:border-0 hover:bg-ink-50 sm:px-7 md:grid-cols-[200px_1fr_190px_140px_24px] lg:py-[clamp(12px,2.2vh,20px)]">
+            <RevealItem key={k} className="border-b border-ink-200 last:border-0">
+            <Link to={`/search?type=${k}`} className="group grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-1 px-5 py-5 transition-colors hover:bg-ink-50 sm:px-7 md:grid-cols-[200px_1fr_190px_140px_24px] lg:py-[clamp(12px,2.2vh,20px)]">
               <span className="flex items-center gap-3">
                 <t.icon className="h-5 w-5 text-brand-600" />
                 <span className="text-[17px] font-bold">{t.label}</span>
@@ -263,8 +265,9 @@ function StorageIndex() {
               </span>
               <ArrowRight className="hidden h-5 w-5 text-ink-300 transition-colors group-hover:text-accent-500 md:block" />
             </Link>
+            </RevealItem>
           ))}
-        </div>
+        </RevealGroup>
       </div>
     </section>
   );
@@ -284,19 +287,19 @@ function HowItWorks() {
   return (
     <section id="how" className="section-y scroll-mt-24 bg-ink-900 text-white">
       <div className="container-x">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+        <Reveal className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <h2 className="semi-wide max-w-[18ch] section-h font-extrabold leading-[1.05]">From search to stored, all online.</h2>
           <p className="max-w-[44ch] text-[17px] leading-relaxed text-white/65">No site visits or email chains. Every document and receipt stays in your account.</p>
-        </div>
-        <ol className="section-gap grid gap-px overflow-hidden rounded-lg bg-white/10 sm:grid-cols-2 lg:grid-cols-5">
+        </Reveal>
+        <RevealGroup as="ol" className="section-gap grid gap-px overflow-hidden rounded-lg bg-white/10 sm:grid-cols-2 lg:grid-cols-5">
           {STEPS.map((s, i) => (
-            <li key={s.t} className="relative bg-ink-900 p-6 lg:min-h-[clamp(190px,28vh,240px)]">
+            <RevealItem as="li" key={s.t} className="relative bg-ink-900 p-6 lg:min-h-[clamp(190px,28vh,240px)]">
               <span className="wide block text-[40px] font-black leading-none text-accent-500 tabular-nums">{i + 1}</span>
               <h3 className="mt-6 text-[18px] font-bold lg:mt-[clamp(16px,3vh,24px)]">{s.t}</h3>
               <p className="mt-2 text-[15px] leading-relaxed text-white/65">{s.d}</p>
-            </li>
+            </RevealItem>
           ))}
-        </ol>
+        </RevealGroup>
       </div>
     </section>
   );
@@ -309,17 +312,19 @@ function Featured() {
   return (
     <section className="section-y">
       <div className="container-x">
-        <div className="flex items-end justify-between gap-4">
+        <Reveal className="flex items-end justify-between gap-4">
           <h2 className="semi-wide section-h font-extrabold leading-[1.05]">Highest rated this month</h2>
           <Link to="/search" className="hidden shrink-0 items-center gap-1.5 text-[15px] font-semibold text-brand-600 hover:text-brand-800 sm:flex">
             See all warehouses <ArrowRight className="h-4 w-4" />
           </Link>
-        </div>
-        <div className="section-gap grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        </Reveal>
+        <RevealGroup className="section-gap grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {list.map((w) => (
-            <WarehouseCard key={w.id} w={w} />
+            <RevealItem key={w.id} className="[&>a]:h-full">
+              <WarehouseCard w={w} />
+            </RevealItem>
           ))}
-        </div>
+        </RevealGroup>
         <Button to="/search" variant="secondary" full className="mt-6 sm:hidden">
           See all warehouses
         </Button>
@@ -348,11 +353,11 @@ function PricingExplained() {
   return (
     <section className="section-y border-y border-ink-200 bg-white">
       <div className="container-x grid gap-12 lg:grid-cols-[1fr_1.2fr] lg:gap-24">
-        <div>
+        <Reveal>
           <h2 className="semi-wide max-w-[14ch] section-h font-extrabold leading-[1.05]">The price you see is the price you pay.</h2>
           <p className="mt-5 max-w-[44ch] text-[17px] leading-relaxed text-ink-500">Owners set a rate per pallet or square metre. You see the full total before you send a request, and there are no broker fees.</p>
-        </div>
-        <div>
+        </Reveal>
+        <Reveal delay={0.1}>
           <p className="text-[14px] text-ink-500">
             Example: {qty} pallets of dry storage at {DEMO.name} for {months} months
           </p>
@@ -369,7 +374,7 @@ function PricingExplained() {
             <p className="text-[15px] font-semibold">Total, paid once in advance</p>
             <p className="section-h wide font-black leading-none tabular-nums text-brand-600">{sar(sub + vat)}</p>
           </div>
-        </div>
+        </Reveal>
       </div>
     </section>
   );
@@ -381,13 +386,16 @@ function Cities() {
   return (
     <section className="section-y">
       <div className="container-x">
-        <h2 className="semi-wide section-h font-extrabold leading-[1.05]">Four cities, close to ports and highways.</h2>
-        <div className="section-gap grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Reveal>
+          <h2 className="semi-wide section-h font-extrabold leading-[1.05]">Four cities, close to ports and highways.</h2>
+        </Reveal>
+        <RevealGroup className="section-gap grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {CITIES.map((c) => {
             const list = WAREHOUSES.filter((w) => w.city === c.name);
             const free = list.reduce((a, w) => a + w.zones.reduce((b, z) => b + z.available, 0), 0);
             return (
-              <Link key={c.name} to={`/search?city=${c.name}`} className="group overflow-hidden rounded-lg border border-ink-200 bg-white">
+              <RevealItem key={c.name} className="[&>a]:h-full">
+              <Link to={`/search?city=${c.name}`} className="group block overflow-hidden rounded-lg border border-ink-200 bg-white">
                 <div className="aspect-[4/3] overflow-hidden">
                   <Img src={c.image} alt={c.name} className="h-full w-full transition-transform duration-700 group-hover:scale-[1.04]" />
                 </div>
@@ -402,9 +410,10 @@ function Cities() {
                   </p>
                 </div>
               </Link>
+              </RevealItem>
             );
           })}
-        </div>
+        </RevealGroup>
       </div>
     </section>
   );
@@ -416,16 +425,18 @@ function Quote() {
   return (
     <section className="section-y bg-brand-600 text-white">
       <div className="container-x grid gap-10 lg:grid-cols-[1.6fr_1fr] lg:items-end">
+        <Reveal as="div">
         <blockquote className="semi-wide text-[28px] font-bold leading-[1.25] sm:text-[36px] lg:text-[length:clamp(28px,4.4vh,36px)]">
           “Ramadan used to mean two weeks of phone calls to find overflow space. Now we add 60 pallets for two months and extend if sales run long.”
         </blockquote>
-        <div className="flex items-center gap-4 lg:justify-self-end">
+        </Reveal>
+        <Reveal delay={0.1} className="flex items-center gap-4 lg:justify-self-end">
           <span className="grid h-12 w-12 place-items-center rounded-full bg-white text-[15px] font-bold text-brand-700">OH</span>
           <div>
             <p className="font-semibold">Omar Haddad</p>
             <p className="text-[14px] text-white/70">Founder, Oud &amp; Co., Riyadh</p>
           </div>
-        </div>
+        </Reveal>
       </div>
     </section>
   );
@@ -447,14 +458,14 @@ function FAQ() {
   return (
     <section className="section-y">
       <div className="container-x grid gap-12 lg:grid-cols-[1fr_1.6fr]">
-        <div>
+        <Reveal>
           <h2 className="semi-wide section-h font-extrabold leading-[1.05]">Common questions</h2>
           <p className="mt-4 max-w-[36ch] text-[17px] text-ink-500">Something else? Our team answers within one business hour.</p>
           <Link to="/support" className="mt-6 inline-flex items-center gap-1.5 text-[15px] font-semibold text-brand-600 hover:text-brand-800">
             Contact support <ArrowRight className="h-4 w-4" />
           </Link>
-        </div>
-        <div className="border-t border-ink-900">
+        </Reveal>
+        <Reveal delay={0.1} className="border-t border-ink-900">
           {FAQS.map((f, i) => (
             <div key={f.q} className="border-b border-ink-200">
               <button onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i} className="flex w-full items-center justify-between gap-4 py-5 text-left text-[17px] font-semibold">
@@ -470,7 +481,7 @@ function FAQ() {
               </AnimatePresence>
             </div>
           ))}
-        </div>
+        </Reveal>
       </div>
     </section>
   );
@@ -482,7 +493,7 @@ function Closing() {
   return (
     <section className="section-b">
       <div className="container-x">
-        <div className="flex flex-col gap-8 rounded-lg bg-ink-900 px-7 py-12 text-white lg:py-[clamp(36px,6vh,48px)] sm:px-12 lg:flex-row lg:items-center lg:justify-between">
+        <Reveal className="flex flex-col gap-8 rounded-lg bg-ink-900 px-7 py-12 text-white lg:py-[clamp(36px,6vh,48px)] sm:px-12 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="wide max-w-[20ch] text-[30px] font-black leading-[1.05] sm:text-[38px]">Need space next week? Start with one pallet.</h2>
             <p className="mt-3 text-[16px] text-white/65">Creating an account is free. You only pay when a booking is confirmed.</p>
@@ -495,7 +506,7 @@ function Closing() {
               Create account
             </Button>
           </div>
-        </div>
+        </Reveal>
       </div>
     </section>
   );

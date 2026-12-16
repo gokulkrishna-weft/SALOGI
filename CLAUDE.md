@@ -57,9 +57,10 @@ Search → warehouse details (pick zone, capacity and dates; free space is check
 - **Brand** (from the Salogi brand PDF): blue `#0022B5`, orange `#FA6400`. The logo is "SALOGI" with the L drawn as stacked boxes on a pallet. The brand typeface Bw Gradual isn't available, so **Archivo** is used: the `.wide` (width 125) and `.semi-wide` classes for headings, normal width for body text.
 - Neutrals are cool concrete greys (`ink-*` in `tailwind.config.js`). The page background is `#ECEEF1`, not cream.
 - Blue is used as flat blocks of colour, never gradients. Orange is reserved for primary actions and the `.tape` safety stripe.
-- **The one bold element:** the hero pallet rack on the landing page fills slots as the user types a capacity. The confirmation page repeats the motif once. Keep motion to user-triggered feedback plus that one moment.
+- **The one bold element:** the hero pallet rack on the landing page fills slots as the user types a capacity. The confirmation page repeats the motif once. Keep motion to user-triggered feedback, that one moment and the landing scroll reveal below.
 - Small radii (`rounded-md` for controls, `rounded-lg` for cards), borders rather than soft shadows, left-aligned layouts, sentence-case labels.
-- **Avoid:** all-caps tracked eyebrow labels, gradient text, blurred colour blobs, sparkle badges, fade-up animation on every section, middle-dot "A · B" meta strings, identical icon-card grids, colouring a single word in a headline.
+- **Scroll reveal (user request, 16 Dec 2026):** landing-page sections below the hero fade in and rise 16px once as they scroll into view, with a light stagger in lists and grids (`components/Reveal.tsx`). Keep it subtle, once only, and off for reduced motion. Don't add it to other pages unless asked.
+- **Avoid:** all-caps tracked eyebrow labels, gradient text, blurred colour blobs, sparkle badges, bouncy or showy entrance effects, middle-dot "A · B" meta strings, identical icon-card grids, colouring a single word in a headline.
 - Copy: plain, active voice, written from the customer's point of view. Errors say what to do next.
 - Must stay responsive at 375, 768 and 1024 px wide. There is a global `.grid > * { min-width: 0 }` rule. On phones the warehouse page has a sticky "Choose space" bar.
 

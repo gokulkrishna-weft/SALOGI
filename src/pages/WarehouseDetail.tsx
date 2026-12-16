@@ -351,13 +351,14 @@ function Zones({ w, b }: { w: Warehouse; b: Booking }) {
       <H2>Storage zones</H2>
       <p className="mt-1 text-[15px] text-ink-500">Each zone is priced and booked separately. Pick one to price it.</p>
       <div className="mt-4 overflow-hidden rounded-lg border border-ink-200 bg-white">
-        <div className="hidden grid-cols-[28px_1fr_150px_170px_120px] gap-4 border-b border-ink-200 bg-ink-50 px-5 py-2.5 text-[13px] text-ink-500 md:grid">
+        <div className="hidden gap-4 border-b border-ink-200 bg-ink-50 px-5 py-2.5 text-[13px] text-ink-500 md:grid md:grid-cols-[28px_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(96px,auto)] lg:hidden xl:grid xl:grid-cols-[28px_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(96px,auto)]">
           <span />
           <span>Zone</span>
           <span>Temperature</span>
           <span>Free now</span>
           <span className="text-right">Price</span>
         </div>
+        {/* stacked rows on phones and beside the booking panel on small laptops (1024 to 1279 px); full columns otherwise */}
         <ul className="divide-y divide-ink-200">
           {w.zones.map((z) => {
             const T = STORAGE_TYPES[z.type];
@@ -369,7 +370,7 @@ function Zones({ w, b }: { w: Warehouse; b: Booking }) {
                   onClick={() => b.selectZone(z.id)}
                   aria-pressed={on}
                   className={cn(
-                    'grid w-full grid-cols-[28px_1fr_auto] items-center gap-x-4 gap-y-2 px-5 py-4 text-left transition-colors md:grid-cols-[28px_1fr_150px_170px_120px]',
+                    'grid w-full grid-cols-[28px_1fr_auto] items-center gap-x-4 gap-y-2 px-5 py-4 text-left transition-colors md:grid-cols-[28px_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(96px,auto)] lg:grid-cols-[28px_1fr_auto] xl:grid-cols-[28px_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(96px,auto)]',
                     on ? 'bg-brand-50' : 'hover:bg-ink-50',
                   )}
                 >
@@ -380,8 +381,8 @@ function Zones({ w, b }: { w: Warehouse; b: Booking }) {
                       <T.icon className="h-3.5 w-3.5" /> {T.label}
                     </span>
                   </span>
-                  <span className="col-start-2 text-[14px] tabular-nums text-ink-700 md:col-start-auto">{z.temperature ?? T.temp}</span>
-                  <span className="col-start-2 md:col-start-auto">
+                  <span className="col-start-2 text-[14px] tabular-nums text-ink-700 md:col-start-auto lg:col-start-2 xl:col-start-auto">{z.temperature ?? T.temp}</span>
+                  <span className="col-start-2 md:col-start-auto lg:col-start-2 xl:col-start-auto">
                     <span className="block text-[14px] font-semibold tabular-nums">
                       {num(z.available)} <span className="font-normal text-ink-500">of {num(z.total)} {unitLabel(z.unit)}</span>
                     </span>
@@ -389,7 +390,7 @@ function Zones({ w, b }: { w: Warehouse; b: Booking }) {
                       <span className="block h-full bg-brand-600" style={{ width: `${pct}%` }} />
                     </span>
                   </span>
-                  <span className="col-start-3 row-start-1 text-right md:col-start-auto md:row-start-auto">
+                  <span className="col-start-3 row-start-1 text-right md:col-start-auto md:row-start-auto lg:col-start-3 lg:row-start-1 xl:col-start-auto xl:row-start-auto">
                     <span className="block font-bold tabular-nums">SAR {z.pricePerUnit}</span>
                     <span className="block text-[12px] text-ink-500">{perUnit(z.unit)}</span>
                   </span>
