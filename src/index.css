@@ -53,9 +53,3 @@
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
-
-/* "Watched day and night" on the landing page (components/Watched.tsx): the camera's recording light.
-   Paused off screen and in hidden tabs (.dn-paused). */
-.dn-blink { animation: dn-blink 1.6s steps(1) infinite; }
-.dn-paused * { animation-play-state: paused !important; }
-@keyframes dn-blink { 0% { opacity: 1; } 60% { opacity: .15; } }
