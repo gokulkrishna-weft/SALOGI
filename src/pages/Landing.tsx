@@ -3,7 +3,7 @@ import { ArrowRight, BadgeCheck, Building2, ChevronDown, FileCheck2, Flame, Sear
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Reveal, RevealGroup, RevealItem } from '../components/Reveal';
-import DayNight from '../components/DayNight';
+import Watched from '../components/Watched';
 import { Button, Img } from '../components/ui';
 import { WarehouseCard } from '../components/WarehouseCard';
 import { CITIES, STORAGE_TYPES } from '../data/catalog';
@@ -793,7 +793,7 @@ export default function Landing() {
       <StorageIndex />
       <HowItWorks />
       <Featured />
-      <DayNight />
+      <Watched />
       <Cities />
       <Quote />
       <FAQ />
