@@ -248,8 +248,9 @@ function Footer() {
   return (
     <footer className="relative overflow-hidden bg-brand-950 text-white">
       <div className="grid-texture absolute inset-0 opacity-50" />
-      <div className="container-x relative grid gap-12 py-16 md:grid-cols-12">
-        <div className="md:col-span-4">
+      {/* phones: brand on top, links in two columns; tablets: brand row, then four columns; desktop: one row */}
+      <div className="container-x relative grid grid-cols-2 gap-x-6 gap-y-10 py-12 sm:grid-cols-4 lg:grid-cols-12 lg:gap-12 lg:py-16">
+        <div className="col-span-2 sm:col-span-4 lg:col-span-4">
           <Logo light />
           <p className="mt-5 max-w-xs text-sm leading-relaxed text-white/60">Saudi Arabia’s marketplace for flexible warehouse space. Find, book and pay online, from a single pallet to a whole hall.</p>
           <div className="mt-6 flex gap-2">
@@ -265,7 +266,7 @@ function Footer() {
           { h: 'Storage', l: [['Dry storage', '/search?type=dry'], ['Chilled', '/search?type=chilled'], ['Frozen', '/search?type=frozen'], ['Open yard', '/search?type=open-yard']] },
           { h: 'Account', l: [['My bookings', '/bookings'], ['Payments', '/payments'], ['Profile', '/profile'], ['Help & support', '/support']] },
         ].map((c) => (
-          <div key={c.h} className="md:col-span-2">
+          <div key={c.h} className="lg:col-span-2">
             <p className="text-sm font-semibold">{c.h}</p>
             <ul className="mt-4 space-y-2.5">
               {c.l.map(([label, to]) => (
@@ -278,23 +279,24 @@ function Footer() {
             </ul>
           </div>
         ))}
-        <div className="md:col-span-2">
+        <div className="lg:col-span-2">
           <p className="text-sm font-semibold">Contact</p>
           <ul className="mt-4 space-y-2.5 text-sm text-white/60">
-            <li className="flex items-center gap-2">
-              <Phone className="h-4 w-4" /> 800 123 4567
+            <li className="flex items-center gap-2 whitespace-nowrap">
+              <Phone className="h-4 w-4 shrink-0" /> 800 123 4567
             </li>
-            <li className="flex items-center gap-2">
-              <Mail className="h-4 w-4" /> hello@salogi.sa
+            <li className="flex items-center gap-2 whitespace-nowrap">
+              <Mail className="h-4 w-4 shrink-0" /> hello@salogi.sa
             </li>
             <li>Riyadh, Saudi Arabia</li>
           </ul>
         </div>
       </div>
-      <div className="relative border-t border-white/10">
+      {/* on phones, leave room for the bottom tab bar so this line stays readable */}
+      <div className="relative border-t border-white/10 pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0">
         <div className="container-x flex flex-col items-center justify-between gap-2 py-6 text-xs text-white/40 sm:flex-row">
           <p>© {new Date().getFullYear()} Salogi. All rights reserved.</p>
-          <div className="flex gap-5">
+          <div className="flex flex-wrap justify-center gap-x-5 gap-y-1">
             <Link to="/support" className="hover:text-white">Terms</Link>
             <Link to="/support" className="hover:text-white">Privacy</Link>
             <Link to="/support" className="hover:text-white">VAT No. 300000000000003</Link>
@@ -348,7 +350,7 @@ export function Layout() {
     <div className="flex min-h-screen flex-col">
       <ScrollManager />
       <Navbar />
-      <main className={cn('flex-1 pb-20 md:pb-0', pathname !== '/' && 'pt-[72px]')}>
+      <main className={cn('flex-1', pathname !== '/' && 'pt-[72px]')}>
         <motion.div key={pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
           <Outlet />
         </motion.div>
