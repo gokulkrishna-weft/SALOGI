@@ -692,23 +692,31 @@ function Cities() {
   );
 }
 
-/* ---------------- One customer voice ---------------- */
+/* ---------------- Busy seasons: short rentals for peaks ---------------- */
 
-function Quote() {
+const SEASONS = ['Ramadan and Eid stock', 'White Friday and year-end sales', 'Imports waiting for customs clearance'];
+
+function Seasons() {
   return (
     <section className="section-y bg-brand-600 text-white">
       <div className="container-x grid gap-10 lg:grid-cols-[1.6fr_1fr] lg:items-end">
         <Reveal as="div">
-        <blockquote className="semi-wide text-[28px] font-bold leading-[1.25] sm:text-[36px] lg:text-[length:clamp(28px,4.4vh,36px)]">
-          “Ramadan used to mean two weeks of phone calls to find overflow space. Now we add 60 pallets for two months and extend if sales run long.”
-        </blockquote>
+          <h2 className="semi-wide text-[28px] font-bold leading-[1.25] sm:text-[36px] lg:text-[length:clamp(28px,4.4vh,36px)]">
+            Extra space for your busy season, only for as long as you need it.
+          </h2>
+          <p className="mt-4 max-w-[52ch] text-[16px] leading-relaxed text-white/70">
+            Rent from one week, add pallets for a peak, and extend while the space is still free.
+          </p>
         </Reveal>
-        <Reveal delay={0.1} className="flex items-center gap-4 lg:justify-self-end">
-          <span className="grid h-12 w-12 place-items-center rounded-full bg-white text-[15px] font-bold text-brand-700">OH</span>
-          <div>
-            <p className="font-semibold">Omar Haddad</p>
-            <p className="text-[14px] text-white/70">Founder, Oud &amp; Co., Riyadh</p>
-          </div>
+        <Reveal delay={0.1} as="div" className="lg:justify-self-end">
+          <ul className="divide-y divide-white/15 border-y border-white/15 text-[15px]">
+            {SEASONS.map((s) => (
+              <li key={s} className="flex items-center gap-3 py-3">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent-500" />
+                {s}
+              </li>
+            ))}
+          </ul>
         </Reveal>
       </div>
     </section>
@@ -795,7 +803,7 @@ export default function Landing() {
       <Featured />
       <HeldForYourDates />
       <Cities />
-      <Quote />
+      <Seasons />
       <FAQ />
       <Closing />
     </>
